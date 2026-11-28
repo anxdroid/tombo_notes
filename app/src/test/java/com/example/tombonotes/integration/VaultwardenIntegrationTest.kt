@@ -125,6 +125,7 @@ class VaultwardenIntegrationTest {
             "live" -> liveCheck(api, userKey, privateKey)
             "coedit" -> coEdit(api, userKey, privateKey)
             "presence" -> presenceSim(api, userKey, privateKey)
+            "dumpink" -> dumpInk(api, userKey, privateKey)
             else -> verifyData(api, userKey, privateKey)
         }
     }
@@ -332,6 +333,29 @@ class VaultwardenIntegrationTest {
         } finally {
             api.deletePermanently(created.id)
             println("PRESENCE: presenza simulata rimossa")
+        }
+    }
+
+    /** Scarica e decifra fino a 5 allegati .tink in TOMBO_VW_OUT (cartella): serve a studiare il formato. */
+    private suspend fun dumpInk(api: VaultwardenApi, userKey: SymmetricCryptoKey, privateKey: ByteArray) {
+        val dir = File(out ?: error("TOMBO_VW_OUT non impostata")).apply { mkdirs() }
+        val sync = api.sync()
+        val orgKeys = sync.profile.organizations.mapNotNull { o -> o.key?.let { o.id to crypto.decryptOrganizationKey(it, privateKey) } }.toMap()
+        var n = 0
+        for (c in sync.ciphers.filter { it.type == 2 && it.deletedDate == null }) {
+            val owner = c.organizationId?.let { orgKeys[it] } ?: userKey
+            val key = crypto.resolveCipherKey(c.key, owner)
+            for (a in c.attachments.orEmpty()) {
+                val name = crypto.decryptStringOrNull(a.fileName, key) ?: continue
+                if (!name.endsWith(".tink") || n >= 5) continue
+                val meta = api.getAttachment(c.id, a.id)
+                val path = meta.url!!.substringAfter("/attachments/")
+                val bytes = api.download(baseUrl!!.trimEnd('/') + "/attachments/" + path).bytes()
+                val plain = crypto.decryptAttachment(bytes, crypto.unwrapKey(meta.key!!, key))
+                File(dir, name).writeBytes(plain)
+                println("DUMP: $name ${plain.size} byte")
+                n++
+            }
         }
     }
 

@@ -515,3 +515,11 @@ TOMBO_VW_URL=http://127.0.0.1:8089 TOMBO_VW_KDF=argon2 TOMBO_VW_PHASE=create ...
   e aggiunta a `known_hosts`.
 - Esclusi da git: `keystore/`, `keystore.properties`, `local.properties`, certificati di test, build, `.kotlin/`.
   Verificato prima del push: nessuna password, host o email personale nei file (il repository può essere pubblico).
+
+## Add-on web per Home Assistant (2026-11-28)
+- Repository separato: `git@github.com:anxdroid/tombo_notes_addon.git` (cartella parallela `../tombo_notes_addon`),
+  con il suo `AGENTS.md`. Web app E2E nel browser + nginx (Ingress + proxy verso Vaultwarden).
+- Formato StrokeInputBatch di Ink ricavato da disegni reali (fase di test `dumpink`, che decifra in
+  `TOMBO_VW_OUT` fino a 5 allegati .tink) e documentato in `docs/TOMBO_FORMAT.md`.
+- Gli add-on e l'app condividono il formato: ogni modifica a markup, allegati riservati, `.tink` o storico
+  va riportata in entrambi i repository.
