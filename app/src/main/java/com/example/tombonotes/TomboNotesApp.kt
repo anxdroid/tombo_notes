@@ -18,11 +18,13 @@ class TomboNotesApp : Application() {
     @Inject lateinit var auth: AuthRepository
     @Inject lateinit var notes: NotesRepository
     @Inject lateinit var store: AccountStore
+    @Inject lateinit var changeNotifier: com.example.tombonotes.core.notify.NoteChangeNotifier
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
     override fun onCreate() {
         super.onCreate()
         appScope.launch { auth.initialize() }
+        changeNotifier.start()
         ProcessLifecycleOwner.get().lifecycle.addObserver(AutoLockObserver())
     }
 

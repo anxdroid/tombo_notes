@@ -523,3 +523,26 @@ TOMBO_VW_URL=http://127.0.0.1:8089 TOMBO_VW_KDF=argon2 TOMBO_VW_PHASE=create ...
   `TOMBO_VW_OUT` fino a 5 allegati .tink) e documentato in `docs/TOMBO_FORMAT.md`.
 - Gli add-on e l'app condividono il formato: ogni modifica a markup, allegati riservati, `.tink` o storico
   va riportata in entrambi i repository.
+
+## Condivisione verso Tombo e notifiche di modifica (2026-11-28)
+- **Destinazione del menu "Condividi"**: intent-filter `SEND`/`SEND_MULTIPLE` `*/*` su `MainActivity` (singleTask).
+  `LaunchActions.share` conserva il `SharePayload` (URI da EXTRA_STREAM/clipData, EXTRA_TEXT, EXTRA_SUBJECT)
+  finché il vault è sbloccato. `ShareTargetDialog` chiede **"Nuova nota"** oppure una nota esistente (ricerca,
+  più recenti in alto; le note bloccate non ancora sbloccate non sono selezionabili).
+  `ShareImporter` aggiunge in fondo: immagini → `[[img:..]]` (`core/media/ImageCompress`, condiviso con l'editor),
+  audio → `[[audio:..]]`, testo → righe (oggetto in grassetto se la nota esiste già), altri file → allegati
+  (max 100 MB). Titolo della nuova nota: oggetto, oppure prima riga del testo (non un link), oppure
+  "Condiviso il <data>". Al termine si apre la nota e un toast riporta gli elementi aggiunti o scartati.
+- **Notifiche "nota modificata"** (`core/notify/NoteChangeNotifier`, canale "Modifiche alle note"):
+  `NotesRepository.remoteChanges` emette solo se cambiano titolo/testo o lo stato di cestino
+  (Created/Edited/Trashed/Restored); le modifiche tecniche (storico, presenza) sono ignorate.
+  - Testo: "su un altro tuo dispositivo" (nota personale) o "da un collaboratore" (nota di organizzazione).
+  - Una notifica per nota, con il conteggio delle modifiche; tocco → `ACTION_OPEN_NOTE` → apertura della nota.
+  - Niente notifica per la nota aperta in primo piano (`OpenNoteTracker`); aprendola si cancella quella già
+    mostrata. Per le note bloccate il titolo non compare (visibilità privata).
+  - Interruttore in Impostazioni (`changeNotifications`, default attivo); `POST_NOTIFICATIONS` chiesto dopo lo
+    sblocco su Android 13+.
+  - **Limite:** l'origine è il canale push dell'app, quindi le notifiche arrivano mentre Tombo è attivo (anche in
+    background) e il vault è sbloccato. Il push a app chiusa dei client Bitwarden usa il relay FCM di Bitwarden,
+    non disponibile per app terze; l'alternativa (token fuori dal vault) non è stata adottata per sicurezza.
+- Verifiche: compilazione, unit test, lint (0 errori). Prova su dispositivo da fare (nessun dispositivo collegato).

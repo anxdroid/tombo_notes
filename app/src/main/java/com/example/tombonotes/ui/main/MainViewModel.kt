@@ -157,6 +157,7 @@ class MainViewModel @Inject constructor(
     fun setViewMode(v: ViewMode) = viewModelScope.launch { store.setViewMode(v) }
     fun setSort(s: SortOrder) = viewModelScope.launch { store.setSortOrder(s) }
     fun setAutoLock(minutes: Int) = viewModelScope.launch { store.setAutoLockMinutes(minutes) }
+    fun setChangeNotifications(v: Boolean) = viewModelScope.launch { store.setChangeNotifications(v) }
 
     fun refresh() = viewModelScope.launch { repo.sync() }
 

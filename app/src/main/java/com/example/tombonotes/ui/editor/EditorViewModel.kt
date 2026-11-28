@@ -88,6 +88,7 @@ class EditorViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val store: AccountStore,
     private val history: com.example.tombonotes.data.repository.HistoryRepository,
+    private val changeNotifier: com.example.tombonotes.core.notify.NoteChangeNotifier,
     @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -154,8 +155,13 @@ class EditorViewModel @Inject constructor(
 
     init {
         load()
+        // Nota aperta: niente notifiche per lei, e quelle già mostrate vengono rimosse.
+        route.noteId?.let { com.example.tombonotes.core.notify.OpenNoteTracker.noteId = it; changeNotifier.clear(it) }
         viewModelScope.launch {
-            repo.idChanges.collect { (old, new) -> _state.update { if (it.noteId == old) it.copy(noteId = new) else it } }
+            repo.idChanges.collect { (old, new) ->
+            _state.update { if (it.noteId == old) it.copy(noteId = new) else it }
+            if (com.example.tombonotes.core.notify.OpenNoteTracker.noteId == old) com.example.tombonotes.core.notify.OpenNoteTracker.noteId = new
+        }
         }
         viewModelScope.launch {
             // Aggiorna allegati/stato sync quando cambiano (es. upload completato).
@@ -531,7 +537,7 @@ class EditorViewModel @Inject constructor(
     fun insertImage(resolver: ContentResolver, uri: Uri) = viewModelScope.launch {
         runCatching {
             val imageId = UUID.randomUUID().toString()
-            val bytes = withContext(Dispatchers.Default) { compressImage(resolver, uri) }
+            val bytes = withContext(Dispatchers.Default) { com.example.tombonotes.core.media.ImageCompress.jpeg(resolver, uri) }
             val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
             _images.update { it + (imageId to bmp) }
             insertAfterFocused(NoteBlock.Image(NoteBlocks.nextKey(), imageId))
@@ -577,19 +583,6 @@ class EditorViewModel @Inject constructor(
     fun deleteAttachment(attachment: NoteAttachment) = viewModelScope.launch {
         val id = _state.value.noteId ?: return@launch
         runCatching { repo.deleteAttachment(id, attachment) }.onFailure { toast("Richiede connessione al server") }
-    }
-
-    private fun compressImage(resolver: ContentResolver, uri: Uri): ByteArray {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, bounds) }
-        var sample = 1
-        while (bounds.outWidth / sample > MAX_IMAGE_SIDE * 2 || bounds.outHeight / sample > MAX_IMAGE_SIDE * 2) sample *= 2
-        val decoded = resolver.openInputStream(uri)!!.use {
-            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-        } ?: error("Formato immagine non supportato")
-        val ratio = minOf(1f, MAX_IMAGE_SIDE.toFloat() / maxOf(decoded.width, decoded.height))
-        val scaled = if (ratio < 1f) Bitmap.createScaledBitmap(decoded, (decoded.width * ratio).toInt(), (decoded.height * ratio).toInt(), true) else decoded
-        return ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
     }
 
     private fun insertAfterFocused(block: NoteBlock) {
@@ -736,6 +729,7 @@ class EditorViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        if (com.example.tombonotes.core.notify.OpenNoteTracker.noteId == _state.value.noteId) com.example.tombonotes.core.notify.OpenNoteTracker.noteId = null
         releaseRecorder()
         onExit()
         super.onCleared()

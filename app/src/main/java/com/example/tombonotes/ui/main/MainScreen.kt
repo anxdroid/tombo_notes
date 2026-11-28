@@ -261,7 +261,7 @@ fun MainScreen(
     }
     folderAction?.let { f -> FolderActionsDialog(f, vm, onNewSub = { newFolderParent = f.path; folderAction = null }, onDismiss = { folderAction = null }) }
     moveNote?.let { n -> FolderPickerDialog(folders, n.folderId, onPick = { vm.moveToFolder(n, it); moveNote = null }, onDismiss = { moveNote = null }) }
-    if (settings) SettingsDialog(vm, prefs.autoLockMinutes, onDismiss = { settings = false })
+    if (settings) SettingsDialog(vm, prefs.autoLockMinutes, prefs.changeNotifications, onDismiss = { settings = false })
 }
 
 private fun filterTitle(f: NoteFilter) = when (f) {
@@ -481,7 +481,7 @@ private fun FolderActionsDialog(f: Folder, vm: MainViewModel, onNewSub: () -> Un
 }
 
 @Composable
-private fun SettingsDialog(vm: MainViewModel, autoLock: Int, onDismiss: () -> Unit) {
+private fun SettingsDialog(vm: MainViewModel, autoLock: Int, changeNotifications: Boolean, onDismiss: () -> Unit) {
     val activity = androidx.activity.compose.LocalActivity.current as? FragmentActivity
     var bio by remember { mutableStateOf(vm.biometricEnrolled()) }
     var confirmLogout by remember { mutableStateOf(false) }
@@ -513,6 +513,15 @@ private fun SettingsDialog(vm: MainViewModel, autoLock: Int, onDismiss: () -> Un
                     Switch(checked = drawingIcon, onCheckedChange = {
                         com.example.tombonotes.core.LaunchActions.setDrawingLauncherEnabled(ctx, it); drawingIcon = it
                     })
+                }
+                Spacer(Modifier.size(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Notifiche delle modifiche")
+                        Text("Note modificate su altri tuoi dispositivi o da collaboratori (con Tombo attivo e sbloccato)",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                    }
+                    Switch(checked = changeNotifications, onCheckedChange = { vm.setChangeNotifications(it) })
                 }
                 Spacer(Modifier.size(12.dp))
                 Text("Blocco automatico")

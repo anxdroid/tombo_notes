@@ -47,8 +47,13 @@ fun AppRoot(session: VaultSession) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val requestLocalNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     // Allo sblocco parte il sync: chiedi il permesso di rete locale se manca (Android 17+).
+    val requestNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(state) {
         if (state == VaultState.Unlocked && !hasLocalNetworkPermission(context)) requestLocalNetwork.launch(LOCAL_NETWORK_PERMISSION)
+        // Android 13+: permesso per le notifiche delle modifiche (chiesto una volta per avvio, se manca).
+        else if (state == VaultState.Unlocked && android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) requestNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
     when (state) {
         VaultState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -72,6 +77,20 @@ private fun UnlockedNavigation() {
             com.example.tombonotes.core.LaunchAction.NewNote -> { com.example.tombonotes.core.LaunchActions.consume(); nav.navigate(EditorRoute()) }
             else -> Unit // Search: gestita dalla schermata principale
         }
+    }
+    // Apertura di una nota dal tocco su una notifica di modifica.
+    val openNote by com.example.tombonotes.core.LaunchActions.openNote.collectAsState()
+    LaunchedEffect(openNote) {
+        com.example.tombonotes.core.LaunchActions.consumeOpenNote()?.let { nav.navigate(EditorRoute(noteId = it)) }
+    }
+    // Condivisione da altre app: chiede in quale nota salvare (nuova o esistente), poi la apre.
+    val share by com.example.tombonotes.core.LaunchActions.share.collectAsState()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    share?.let { payload ->
+        com.example.tombonotes.ui.share.ShareTargetDialog(payload, onImported = { noteId, msg ->
+            android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show()
+            nav.navigate(EditorRoute(noteId = noteId))
+        })
     }
     NavHost(navController = nav, startDestination = MainRoute) {
         composable<MainRoute> {

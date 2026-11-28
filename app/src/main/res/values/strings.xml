@@ -1,4 +1,6 @@
 <resources>
     <string name="app_name">Tombo Notes</string>
     <string name="drawing_launcher_label">Tombo ✎ Disegno</string>
+    <string name="share_label">Tombo Notes</string>
+    <string name="notif_channel_changes">Modifiche alle note</string>
 </resources>

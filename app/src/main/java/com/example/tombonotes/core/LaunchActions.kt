@@ -16,6 +16,15 @@ import kotlinx.coroutines.flow.asStateFlow
 /** Azioni di avvio rapido (scorciatoie, Air command, icona "Tombo ✎ Disegno"). */
 enum class LaunchAction { NewDrawing, NewNote, Search }
 
+/** Contenuti condivisi verso Tombo da un'altra app (menu "Condividi" di Android). */
+data class SharePayload(
+    val uris: List<android.net.Uri>,
+    val text: String?,
+    val subject: String?,
+) {
+    val isEmpty get() = uris.isEmpty() && text.isNullOrBlank()
+}
+
 /**
  * Azione richiesta all'avvio, in attesa che il vault sia sbloccato: la navigazione la consuma
  * appena possibile (se il vault è bloccato prima si sblocca, poi si apre la tela).
@@ -26,11 +35,31 @@ object LaunchActions {
     const val ACTION_SEARCH = "com.example.tombonotes.action.SEARCH"
     private const val DRAWING_ALIAS = "com.example.tombonotes.DrawingLauncher"
 
+    const val ACTION_OPEN_NOTE = "com.example.tombonotes.action.OPEN_NOTE"
+    const val EXTRA_NOTE_ID = "noteId"
+
     private val _pending = MutableStateFlow<LaunchAction?>(null)
     val pending: StateFlow<LaunchAction?> = _pending.asStateFlow()
 
+    /** Condivisione in arrivo: resta in attesa finché il vault è sbloccato e l'utente sceglie la nota. */
+    private val _share = MutableStateFlow<SharePayload?>(null)
+    val share: StateFlow<SharePayload?> = _share.asStateFlow()
+    fun consumeShare() { _share.value = null }
+
+    /** Nota da aprire (tocco su una notifica di modifica). */
+    private val _openNote = MutableStateFlow<String?>(null)
+    val openNote: StateFlow<String?> = _openNote.asStateFlow()
+    fun consumeOpenNote(): String? = _openNote.value.also { _openNote.value = null }
+
     fun handle(intent: Intent?) {
         intent ?: return
+        when (intent.action) {
+            Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> {
+                parseShare(intent)?.takeUnless { it.isEmpty }?.let { _share.value = it }
+                return
+            }
+            ACTION_OPEN_NOTE -> { intent.getStringExtra(EXTRA_NOTE_ID)?.let { _openNote.value = it }; return }
+        }
         _pending.value = when {
             intent.component?.className == DRAWING_ALIAS -> LaunchAction.NewDrawing
             intent.action == ACTION_NEW_DRAWING -> LaunchAction.NewDrawing
@@ -38,6 +67,18 @@ object LaunchActions {
             intent.action == ACTION_SEARCH -> LaunchAction.Search
             else -> return
         }
+    }
+
+    private fun parseShare(intent: Intent): SharePayload? {
+        val uris = buildList {
+            if (intent.action == Intent.ACTION_SEND) {
+                androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java)?.let(::add)
+            } else {
+                androidx.core.content.IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java)?.let(::addAll)
+            }
+            intent.clipData?.let { cd -> for (i in 0 until cd.itemCount) cd.getItemAt(i).uri?.let { if (it !in this) add(it) } }
+        }
+        return SharePayload(uris, intent.getStringExtra(Intent.EXTRA_TEXT), intent.getStringExtra(Intent.EXTRA_SUBJECT))
     }
 
     fun request(action: LaunchAction) { _pending.value = action }

@@ -104,6 +104,23 @@ class NotesRepository @Inject constructor(
      */
     private val serverBase = ConcurrentHashMap<String, Pair<String, String>>()
 
+    /** Modifiche arrivate da altri dispositivi/utenti che cambiano davvero la nota (per le notifiche). */
+    private val _remoteChanges = MutableSharedFlow<RemoteChange>(extraBufferCapacity = 32)
+    val remoteChanges: SharedFlow<RemoteChange> = _remoteChanges.asSharedFlow()
+
+    private fun emitChange(before: Note?, after: Note?) {
+        val a = after ?: return
+        if (a.title == com.example.tombonotes.domain.Presence.TITLE) return
+        val kind = when {
+            before == null -> RemoteChange.Kind.Created
+            before.deleted == null && a.deleted != null -> RemoteChange.Kind.Trashed
+            before.deleted != null && a.deleted == null -> RemoteChange.Kind.Restored
+            before.title != a.title || before.content != a.content -> RemoteChange.Kind.Edited
+            else -> return // solo allegati tecnici (storico, presenza) o metadati: nessuna notifica
+        }
+        _remoteChanges.tryEmit(RemoteChange(a.id, a.title, kind, shared = a.organizationId != null, locked = a.locked))
+    }
+
     private val _remoteMerges = MutableSharedFlow<Pair<String, Int>>(extraBufferCapacity = 16)
     /** (noteId, conflitti) emesso quando una modifica remota è stata fusa con modifiche locali. */
     val remoteMerges: SharedFlow<Pair<String, Int>> = _remoteMerges.asSharedFlow()
@@ -436,6 +453,8 @@ class NotesRepository @Inject constructor(
         syncMutex.withLock {
             val dao = databases.requireDao()
             val local = dao.cipher(id)
+            val before = local?.let { decryptNote(it, emptyList()) }
+            emitChange(before, decryptNote(server.toEntity(), emptyList()))
             if (local == null || local.pendingOp == PendingOp.NONE) {
                 dao.upsertCipher(server.toEntity())
             } else if (!mergeWithServer(local, server)) {
@@ -923,4 +942,9 @@ class NotesRepository @Inject constructor(
         const val MAX_ENCRYPTED_NOTES = 10_000
         const val IMG_PREFIX = "img-"
     }
+}
+
+/** Modifica remota rilevante per l'utente (notifiche). */
+data class RemoteChange(val noteId: String, val title: String, val kind: Kind, val shared: Boolean, val locked: Boolean) {
+    enum class Kind { Created, Edited, Trashed, Restored }
 }

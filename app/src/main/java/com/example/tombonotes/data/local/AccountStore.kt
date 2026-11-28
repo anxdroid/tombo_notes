@@ -45,6 +45,8 @@ data class UiPrefs(
     val biometricEnabled: Boolean = false,
     /** L'utente ha scelto "Non chiedere più" alla proposta di sblocco con impronta. */
     val biometricOfferDismissed: Boolean = false,
+    /** Notifica le modifiche fatte su altri dispositivi o da collaboratori. */
+    val changeNotifications: Boolean = true,
 )
 
 @Singleton
@@ -60,6 +62,7 @@ class AccountStore @Inject constructor(@ApplicationContext private val context: 
             fingerDrawing = p[FINGER_DRAWING] ?: false,
             biometricEnabled = p[BIOMETRIC] ?: false,
             biometricOfferDismissed = p[BIOMETRIC_OFFER_DISMISSED] ?: false,
+            changeNotifications = p[CHANGE_NOTIFICATIONS] ?: true,
         )
     }
 
@@ -101,6 +104,7 @@ class AccountStore @Inject constructor(@ApplicationContext private val context: 
     suspend fun setFingerDrawing(v: Boolean) = store.edit { it[FINGER_DRAWING] = v }
     suspend fun setBiometricEnabled(v: Boolean) = store.edit { it[BIOMETRIC] = v }
     suspend fun setBiometricOfferDismissed(v: Boolean) = store.edit { it[BIOMETRIC_OFFER_DISMISSED] = v }
+    suspend fun setChangeNotifications(v: Boolean) = store.edit { it[CHANGE_NOTIFICATIONS] = v }
 
     /** Logout: conserva server/email (comodità al prossimo login) e il deviceId. */
     suspend fun clearAccount() = store.edit { p ->
@@ -146,5 +150,6 @@ class AccountStore @Inject constructor(@ApplicationContext private val context: 
         val FINGER_DRAWING = booleanPreferencesKey("finger_drawing")
         val BIOMETRIC = booleanPreferencesKey("biometric_enabled")
         val BIOMETRIC_OFFER_DISMISSED = booleanPreferencesKey("biometric_offer_dismissed")
+        val CHANGE_NOTIFICATIONS = booleanPreferencesKey("change_notifications")
     }
 }
