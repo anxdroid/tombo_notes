@@ -64,9 +64,22 @@ v2, dopo i tratti:
   (cx, cy), dimensione w×h, ruotate di `rotationDeg` attorno al centro.
 - Evidenziatore: colore con alpha 0x66, spessore ×4. Pennarello: spessore ×1,5. Penna Tombo: spessore =
   size × (0,3 + 1,4 × pressione) (pressione normalizzata 0..1, solo stilo).
-- Il payload `StrokeInputBatch` usa il formato protobuf `CodedStrokeInputBatch` di Jetpack Ink
-  (gzip + run numerici delta-codificati per x, y, tempo, pressione, tilt, orientamento). **Va verificato
-  sul sorgente di androidx.ink prima di implementare un decoder JS.** In alternativa vedi §6.
+- Payload `StrokeInputBatch` (androidx.ink.storage), **verificato su disegni reali** (2026-11-28):
+  **gzip** → protobuf con questi campi:
+  | campo | contenuto | scale tipico |
+  |---|---|---|
+  | 1 | x (unità logiche) | variabile + `offset` = primo valore |
+  | 2 | y | variabile + `offset` |
+  | 3 | tempo trascorso (secondi) | 1e-6 (µs) |
+  | 4 | pressione 0..1 | 1/4096 |
+  | 5 | inclinazione (rad) | ≈ π/8192 |
+  | 6 | orientamento (rad) | ≈ 2π/4096 |
+  | 7 | tipo di strumento (varint; 3 = stilo) | |
+  | 8 | lunghezza unitaria del tratto (cm, f32) | |
+  | 9 | f32 (seme del rumore) | |
+
+  I campi 1–6 sono messaggi "run numerico": `1` = delta `sint32` impacchettati (zigzag), `2` = scale (f32),
+  `3` = offset (f32, opzionale = 0). Valore_i = offset + scale × Σ_{k≤i} delta_k.
 
 ### 4.3 Annotazione di una foto
 `annot-<imgId>.tink`: stesso formato; il foglio ha larghezza 1000 = larghezza della foto, l'altezza segue
