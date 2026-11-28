@@ -1,0 +1,36 @@
+# Vaultwarden di test per Tombo Notes (dati volatili, solo sviluppo).
+#   ./gen-certs.sh          → crea una CA privata e il certificato server (localhost, 10.0.2.2, IP LAN)
+#   docker compose up -d
+# Endpoint:
+#   http://127.0.0.1:8089   → test JVM (VaultwardenIntegrationTest), solo loopback
+#   https://<host>:8443     → app (emulatore: https://10.0.2.2:8443), importare certs/ca.pem nell'app
+services:
+  vaultwarden:
+    image: vaultwarden/server:1.34.3
+    container_name: tombo-vw
+    environment:
+      SIGNUPS_ALLOWED: "true"
+      I_REALLY_WANT_VOLATILE_STORAGE: "true"
+      DOMAIN: "https://10.0.2.2:8443"
+      # Senza SMTP gli inviti alle organizzazioni vengono accettati automaticamente per utenti già registrati.
+      INVITATIONS_ALLOWED: "true"
+      LOG_LEVEL: "warn"
+    volumes:
+      - vw-data:/data
+    ports:
+      - "127.0.0.1:8089:80"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.8.4
+    container_name: tombo-vw-tls
+    depends_on: [vaultwarden]
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+    restart: unless-stopped
+
+volumes:
+  vw-data:

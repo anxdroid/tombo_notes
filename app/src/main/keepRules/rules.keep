@@ -1,0 +1,24 @@
+# Add project specific R8 rules here.
+# AGP will combine all keep rule files in src/main/keepRules to pass to R8
+#
+# For more details, see
+#   https://d.android.com/r/tools/r8/keep-rules
+
+# If your project uses WebView with JS, uncomment the following
+# and specify the fully qualified class name to the JavaScript interface
+# class:
+#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
+#   public *;
+#}
+# --- Tombo Notes -------------------------------------------------------------------------------
+# Librerie con codice nativo (JNI): nomi di classi e metodi devono restare stabili.
+-keep class net.zetetic.database.** { *; }
+-keep class com.lambdapioneer.argon2kt.** { *; }
+-keep class androidx.ink.** { *; }
+# DTO di rete (kotlinx.serialization): i serializer generati sono referenziati per nome.
+-keep,includedescriptorclasses class com.example.tombonotes.data.remote.dto.**$$serializer { *; }
+-keepclassmembers class com.example.tombonotes.data.remote.dto.** { *** Companion; kotlinx.serialization.KSerializer serializer(...); }
+-keepattributes *Annotation*, InnerClasses, Signature, Exceptions
+# Retrofit: interfacce con metodi sospesi
+-keep,allowobfuscation interface com.example.tombonotes.data.remote.VaultwardenApi
+-keep class kotlin.coroutines.Continuation

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Vaultwarden self-hosted: oltre alle CA di sistema si accettano le CA installate dall'utente
+  (es. CA privata di casa / step-ca). Le CA importate direttamente nell'app (PEM) vengono invece
+  gestite da OkHttp tramite HandshakeCertificates nel modulo di rete.
+  Cleartext disabilitato: il protocollo Bitwarden presuppone TLS.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
