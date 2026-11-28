@@ -546,3 +546,12 @@ TOMBO_VW_URL=http://127.0.0.1:8089 TOMBO_VW_KDF=argon2 TOMBO_VW_PHASE=create ...
     background) e il vault è sbloccato. Il push a app chiusa dei client Bitwarden usa il relay FCM di Bitwarden,
     non disponibile per app terze; l'alternativa (token fuori dal vault) non è stata adottata per sicurezza.
 - Verifiche: compilazione, unit test, lint (0 errori). Prova su dispositivo da fare (nessun dispositivo collegato).
+
+## App iOS (2026-11-28)
+- Progetto separato nella cartella parallela `../tombo_notes_ios`, con il suo `AGENTS.md`: Swift Package
+  (`TomboCore` + `TomboUI` SwiftUI) e involucro `App/` con XcodeGen. Sul Mac c'è solo l'insieme dei Command
+  Line Tools (niente Xcode): il nucleo è verificato con `swift run TomboCoreChecks`, mentre l'app va generata
+  e compilata dove c'è Xcode.
+- Nucleo senza dipendenze esterne; Argon2id riscritto in Swift e confrontato con hash-wasm. Il decoder `.tink`
+  legge lo stesso disegno reale con gli stessi valori del decoder JS. End-to-end sul server reale riuscito.
+- Repository git locale (branch `main`), non ancora collegato a GitHub.
