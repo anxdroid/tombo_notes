@@ -554,4 +554,4 @@ TOMBO_VW_URL=http://127.0.0.1:8089 TOMBO_VW_KDF=argon2 TOMBO_VW_PHASE=create ...
   e compilata dove c'è Xcode.
 - Nucleo senza dipendenze esterne; Argon2id riscritto in Swift e confrontato con hash-wasm. Il decoder `.tink`
   legge lo stesso disegno reale con gli stessi valori del decoder JS. End-to-end sul server reale riuscito.
-- Repository git locale (branch `main`), non ancora collegato a GitHub.
+- Repository: `git@github.com:anxdroid/tombo_notes_ios.git` (branch `main`).
