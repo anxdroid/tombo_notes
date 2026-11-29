@@ -681,3 +681,7 @@ TOMBO_VW_URL=http://127.0.0.1:8089 TOMBO_VW_KDF=argon2 TOMBO_VW_PHASE=create ...
   quindi non può aggiungere posizioni; inoltre `InkView` non disegna ancora le immagini incorporate nei fogli.
 - Test: `NoteBlocksTest.place_roundTripAndPreview`, `DeviceCompatTest.tink_v3_markersRoundTrip` (8/8 sul Tab S6 Lite), prova
   Node di parser e decoder web, `TomboCoreChecks` "Posizione e .tink v3". Da provare a mano sul tablet: GPS reale e mappa.
+
+- 2026-11-29 — Debug wireless sul Tab S6 Lite: `adb pair <ip:porta pairing>` con il codice mostrato sul tablet, poi `adb connect <ip:porta>`
+  (la porta di connessione si legge con `adb mdns services`). Con più connessioni al tablet usare `ANDROID_SERIAL=<ip:porta>`.
+  `DeviceCompatTest` 9/9 OK, compreso `tink_writtenByIos_decodesWithInk` (disegno scritto da iOS letto dal decoder di Ink).
