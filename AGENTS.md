@@ -685,3 +685,36 @@ TOMBO_VW_URL=http://127.0.0.1:8089 TOMBO_VW_KDF=argon2 TOMBO_VW_PHASE=create ...
 - 2026-11-29 — Debug wireless sul Tab S6 Lite: `adb pair <ip:porta pairing>` con il codice mostrato sul tablet, poi `adb connect <ip:porta>`
   (la porta di connessione si legge con `adb mdns services`). Con più connessioni al tablet usare `ANDROID_SERIAL=<ip:porta>`.
   `DeviceCompatTest` 9/9 OK, compreso `tink_writtenByIos_decodesWithInk` (disegno scritto da iOS letto dal decoder di Ink).
+
+## PAUSA DEL PROGETTO — verbale del 2026-11-29
+Stato: tutto committato e pubblicato; nessuna modifica locale in sospeso nei tre repository.
+- `tombo_notes` (Android): HEAD = questo commit. `tombo_notes_ios`: `b56bf9c` + verbale. `tombo_notes_addon`: v0.3.0 (`c9bcaa6`) + verbale.
+
+### Cosa è stato fatto in questa sessione (in ordine)
+1. Ripresa dopo macOS 27.2.1; Xcode 27.2 dal disco esterno; autofill dei gestori di password su login/sblocco (Android, iOS, web).
+2. Viso sul Tab S6 Lite: biometria *debole* (`oemStrength` 255), incompatibile con il Keystore a CryptoObject ⇒ resta la master password.
+3. Add-on web: corretto `[object HTMLDivElement]` nella barra laterale (v0.2.1).
+4. **Posizione GPS e icone nei disegni** su Android, web e iOS: `[[geo:lat,lon|etichetta]]`, `.tink` v3, mappa OSM, audio incorporato (add-on v0.3.0).
+5. **iOS**: installato su iPad mini (Personal Team `PUHA6U4Y78`); da visualizzatore a editor: testo, elenchi, checklist, foto, audio, posizione, cartelle,
+   B/I/S, cestino, conflitti con merge a tre vie; disegno con Apple Pencil (codificatore `.tink`, latenza risolta con bitmap in cache), lazo, oggetti,
+   foto nel foglio, "Scrivi sulla foto".
+6. Verifiche: `DeviceCompatTest` 9/9 sul tablet (incluso un `.tink` scritto da iOS letto dal decoder di Ink); `TomboCoreChecks` tutto OK; prova in Chrome dell'add-on 0.3.0.
+7. Prove dell'utente: Pencil (latenza e pressione ok), disegno iPad aperto sul tablet, mappa visibile sul tablet, add-on 0.3.0 "tutto ok".
+
+### Da sapere / errori di percorso
+- Il commit Android `d09c30b` ha incluso per errore file locali di Android Studio (`.idea/codeStyles`, `compiler.xml`, `deploymentTargetSelector.xml`, `vcs.xml`,
+  modifiche a `gradle.xml`/`misc.xml`): nessun dato personale, ma non erano voluti. Usare `git add` mirato (non `git add -A`) nel repository Android.
+- Sul tablet la riga `[[geo:…]]` è apparsa come testo finché non era installata la build con le mappe (poi risolto).
+- Android non riceve push a app chiusa (limite già noto); le build debug/profili iOS non sono per gli store.
+
+### Da riprendere (in ordine di utilità)
+1. iPad: preferiti, vista Cestino, blocco nota con Face ID (veloci); poi **condivisione** (organizzazioni/collezioni, conferma membri con impronta) e **time machine**.
+2. S23: aggiornare alla build attuale (ha ancora quella senza mappe/icone).
+3. **Profilo iPad scade il 2026-12-06**: reinstallare con `xcodebuild … DEVELOPMENT_TEAM=PUHA6U4Y78 -allowProvisioningUpdates` + `devicectl device install app`.
+4. Tablet Android: provare stampa, presentazione, Chromecast (dubbio `http://` in LAN) e screenshot dalla scorciatoia; scelta Air command (`open_air_cmd_using_spen_btn`=0 ora).
+5. Add-on: il web non crea disegni (le icone si vedono ma non si aggiungono); iOS: niente pinch/rotazione a due dita, niente scorrimento della tela per foto alte.
+6. Home Assistant: l'add-on 0.3.0 è già aggiornato e provato dall'utente.
+
+### Ambiente alla pausa
+- Tab S6 Lite in debug wireless (`192.168.1.11`, porta variabile; `adb pair` + `adb connect`); iPad mini connesso e fidato; disco esterno `/Volumes/Backup` con Xcode e AVD.
+- Gradle daemon fermo; nessun emulatore né Docker in esecuzione.
