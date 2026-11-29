@@ -155,6 +155,26 @@ class DeviceCompatTest {
         assertEquals(2, InkDocument(1000f, 1400f, emptyList()).encode()[4].toInt())
     }
 
+    /**
+     * Un .tink scritto dall'app iOS (TinkDocument.encode in Swift: protobuf + gzip scritti a mano) deve essere
+     * accettato dal vero decoder di Ink e dare tratti con punti, pressione e traslazione corretti.
+     */
+    @Test
+    fun tink_writtenByIos_decodesWithInk() {
+        val bytes = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().context.assets.open("ios-written.tink").readBytes()
+        val doc = InkDocument.decode(bytes)
+        assertEquals(2, doc.strokes.size)
+        assertEquals(40, doc.strokes[0].stroke.inputs.size)
+        val first = doc.strokes[0].stroke.inputs.get(0)
+        val last = doc.strokes[0].stroke.inputs.get(39)
+        assertEquals(100f, first.x, 0.05f); assertEquals(384.7f, last.x, 0.05f)
+        assertEquals(1f, last.pressure, 0.01f)
+        assertEquals(5f, doc.strokes[1].dx, 0.001f)
+        assertEquals(com.anxdroid.tombonotes.core.ink.InkImage.KIND_PLACE, doc.images.single().kind)
+        // e si riscrive: round-trip tramite l'encoder Android
+        assertEquals(2, InkDocument.decode(doc.encode()).strokes.size)
+    }
+
     private fun bouncyArgon(pw: ByteArray, salt: ByteArray, t: Int, mKiB: Int, p: Int, len: Int): ByteArray {
         val params = Argon2Parameters.Builder(Argon2Parameters.ARGON2_id).withVersion(Argon2Parameters.ARGON2_VERSION_13)
             .withSalt(salt).withIterations(t).withMemoryAsKB(mKiB).withParallelism(p).build()
