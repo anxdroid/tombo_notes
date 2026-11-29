@@ -647,3 +647,12 @@ TOMBO_VW_URL=http://127.0.0.1:8089 TOMBO_VW_KDF=argon2 TOMBO_VW_PHASE=create ...
   - Ogni cambio di schermata è un `load()` di una foto.
   - ⚠ Da verificare su un Chromecast reale che il ricevitore predefinito carichi immagini `http://` in LAN.
 - Test: `NoteHtmlTest` (3). Prova sul dispositivo da fare (tablet scollegato).
+
+## Gestori di password e viso (2026-11-29)
+- Il Tab S6 Lite ha solo il riconoscimento facciale, classificato da Android come biometria **debole** (`oemStrength` 255).
+  Il Keystore con CryptoObject richiede BIOMETRIC_STRONG, quindi lo sblocco con il viso non è possibile in modo sicuro:
+  sul tablet si usa la master password. Eventuale opzione "viso (meno sicuro)" non implementata, in attesa di decisione.
+- Su richiesta dell'utente, login e sblocco accettano i gestori di password (Google, Bitwarden, Samsung Pass): campi con
+  `ContentType.Username/Password` e `LocalAutofillManager.commit()` al login, per proporre il salvataggio.
+  Parità: iOS `textContentType` (.username/.password/.oneTimeCode, solo `#if os(iOS)`); web `autocomplete="current-password"`
+  anche nello sblocco.

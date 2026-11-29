@@ -43,7 +43,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -126,6 +130,7 @@ fun LoginScreen(vm: LoginViewModel = hiltViewModel()) {
     val context = LocalContext.current
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+    val autofill = LocalAutofillManager.current
     val withLocalNetwork = com.anxdroid.tombonotes.ui.common.rememberWithLocalNetwork()
     val pickCa = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let { context.contentResolver.openInputStream(it)?.use { s -> vm.setCa(s.readBytes().decodeToString()) } }
@@ -145,13 +150,14 @@ fun LoginScreen(vm: LoginViewModel = hiltViewModel()) {
                 OutlinedTextField(state.server, vm::setServer, label = { Text("URL server") }, placeholder = { Text("https://vault.casa.lan") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(state.email, vm::setEmail, label = { Text("Email") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username + ContentType.EmailAddress })
                 OutlinedTextField(
                     password, { password = it }, label = { Text("Master password") }, singleLine = true,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = { IconButton(onClick = { showPassword = !showPassword }) { Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility, null) } },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = { pickCa.launch(arrayOf("*/*")) }) { Text(if (state.caPem == null) "Importa CA (PEM)" else "CA importata ✓") }
@@ -162,6 +168,7 @@ fun LoginScreen(vm: LoginViewModel = hiltViewModel()) {
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Button(
                     onClick = {
+                        autofill?.commit() // propone al gestore di password (Google, Bitwarden, Samsung Pass) di salvare
                         val pw = password.toCharArray(); password = ""
                         withLocalNetwork { vm.login(pw) }
                     },
@@ -279,7 +286,9 @@ fun UnlockScreen(vm: UnlockViewModel = hiltViewModel()) {
                     }
                 }
                 OutlinedTextField(password, { password = it }, label = { Text("Master password") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password })
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 OutlinedButton(onClick = { vm.unlockWithPassword(password.toCharArray()); password = "" },
                     enabled = !busy && password.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
