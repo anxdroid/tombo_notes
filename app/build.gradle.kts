@@ -11,13 +11,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.tombonotes"
+    namespace = "com.anxdroid.tombonotes"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.tombonotes"
+        applicationId = "com.anxdroid.tombonotes"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

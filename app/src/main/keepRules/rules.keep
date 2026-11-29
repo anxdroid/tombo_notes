@@ -16,9 +16,9 @@
 -keep class com.lambdapioneer.argon2kt.** { *; }
 -keep class androidx.ink.** { *; }
 # DTO di rete (kotlinx.serialization): i serializer generati sono referenziati per nome.
--keep,includedescriptorclasses class com.example.tombonotes.data.remote.dto.**$$serializer { *; }
--keepclassmembers class com.example.tombonotes.data.remote.dto.** { *** Companion; kotlinx.serialization.KSerializer serializer(...); }
+-keep,includedescriptorclasses class com.anxdroid.tombonotes.data.remote.dto.**$$serializer { *; }
+-keepclassmembers class com.anxdroid.tombonotes.data.remote.dto.** { *** Companion; kotlinx.serialization.KSerializer serializer(...); }
 -keepattributes *Annotation*, InnerClasses, Signature, Exceptions
 # Retrofit: interfacce con metodi sospesi
--keep,allowobfuscation interface com.example.tombonotes.data.remote.VaultwardenApi
+-keep,allowobfuscation interface com.anxdroid.tombonotes.data.remote.VaultwardenApi
 -keep class kotlin.coroutines.Continuation

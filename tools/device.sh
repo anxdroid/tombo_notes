@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Strumenti per il telefono reale (es. Galaxy Note9 SM-N960F, Android 10) collegato via USB/Wi-Fi.
-#   tools/device.sh install            installa la build debug (com.example.tombonotes.debug)
-#   tools/device.sh install-release    installa la build release firmata (com.example.tombonotes)
+#   tools/device.sh install            installa la build debug (com.anxdroid.tombonotes.debug)
+#   tools/device.sh install-release    installa la build release firmata (com.anxdroid.tombonotes)
 #   tools/device.sh test               esegue i test strumentati sul dispositivo (Argon2, Ink, crypto)
 #   tools/device.sh log                logcat filtrato sull'app (Ctrl+C per uscire)
 #   tools/device.sh shot [file.png]    screenshot
@@ -10,7 +10,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ADB="${ADB:-$HOME/Library/Android/sdk/platform-tools/adb}"
-DEBUG_PKG=com.example.tombonotes.debug
+DEBUG_PKG=com.anxdroid.tombonotes.debug
 case "${1:-}" in
   install)          "$ADB" install -r -g app/build/outputs/apk/debug/app-debug.apk ;;
   install-release)  "$ADB" install -r app/build/outputs/apk/release/app-release.apk ;;

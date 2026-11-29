@@ -28,7 +28,7 @@ end-to-end, sincronizzazione e condivisione (Organizzazioni/Collezioni). Support
 Versioni scelte tra le stabili recenti verificate su Maven Central / Google Maven, evitando le
 release più fresche.
 
-## Struttura dei package (`com.example.tombonotes`)
+## Struttura dei package (`com.anxdroid.tombonotes`, fino al 2026-11-29 `com.example.tombonotes`)
 
 ```
 core/crypto     BitwardenCryptoManager, EncString, SymmetricCryptoKey, KdfConfig, Argon2idHasher
@@ -591,3 +591,12 @@ TOMBO_VW_URL=http://127.0.0.1:8089 TOMBO_VW_KDF=argon2 TOMBO_VW_PHASE=create ...
 - L'attività di cattura non è esportata, quindi adb non la può avviare: la prova si fa dalla scorciatoia o dal
   riquadro. Prima prova sul Tab S6 Lite: compare la conferma di sistema ("Vuoi avviare la registrazione o la
   trasmissione con Tombo Notes?"); il resto del flusso è da verificare a mano.
+
+## Nuovo identificativo `com.anxdroid.tombonotes` (2026-11-29)
+- L'account Apple gratuito per l'app iOS richiede un bundle id unico e rifiuta `com.example`. Il proprietario ha
+  scelto `com.anxdroid.tombonotes` per tutte le piattaforme.
+- Android: `applicationId`, `namespace`, package Kotlin (cartelle spostate con `git mv`), azioni degli intent
+  (`com.anxdroid.tombonotes.action.*`), alias dei launcher, regole R8 e `tools/device.sh`.
+- Sui dispositivi è un'**app nuova**: va rifatto il login e la biometria (le chiavi Keystore sono per app); le vecchie
+  installazioni `com.example.tombonotes(.debug)` restano finché non vengono disinstallate.
+- Add-on web: nessun identificativo `com.example` (lo slug Home Assistant `tombo_notes` resta invariato).
