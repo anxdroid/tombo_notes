@@ -129,6 +129,8 @@ dependencies {
     implementation(libs.androidx.ink.strokes)
     implementation(libs.androidx.ink.storage)
     implementation(libs.androidx.input.motionprediction)
+    implementation(libs.play.services.cast.framework)
+    implementation(libs.androidx.mediarouter)
 
     // Test
     testImplementation(libs.junit)

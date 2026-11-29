@@ -36,6 +36,10 @@ argon2kt = "1.6.0"
 ink = "1.0.0"
 motionPrediction = "1.0.1"
 
+# Trasmissione (Google Cast + MediaRouter per la scelta del dispositivo)
+castFramework = "22.3.1"
+mediarouter = "1.8.1"
+
 # Test
 junit = "4.13.2"
 bouncycastle = "1.80"
@@ -95,6 +99,8 @@ androidx-ink-strokes = { group = "androidx.ink", name = "ink-strokes", version.r
 androidx-ink-storage = { group = "androidx.ink", name = "ink-storage", version.ref = "ink" }
 androidx-input-motionprediction = { group = "androidx.input", name = "input-motionprediction", version.ref = "motionPrediction" }
 
+play-services-cast-framework = { group = "com.google.android.gms", name = "play-services-cast-framework", version.ref = "castFramework" }
+androidx-mediarouter = { group = "androidx.mediarouter", name = "mediarouter", version.ref = "mediarouter" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 bouncycastle-prov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }

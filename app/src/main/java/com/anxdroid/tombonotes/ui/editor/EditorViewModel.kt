@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import androidx.compose.ui.graphics.asAndroidBitmap
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -477,6 +478,52 @@ class EditorViewModel @Inject constructor(
     }
 
     fun setFingerDrawing(v: Boolean) = viewModelScope.launch { store.setFingerDrawing(v) }
+
+    /**
+     * Contenuto decifrato per stampa, presentazione e trasmissione: carica foto, annotazioni e disegni
+     * mancanti (attesa limitata) e li converte in immagini.
+     */
+    suspend fun snapshot(): com.anxdroid.tombonotes.core.present.NoteSnapshot {
+        saveNow(force = false)
+        val st = _state.value
+        val imageIds = st.blocks.filterIsInstance<NoteBlock.Image>().map { it.imageId }
+        val inkIds = st.blocks.filterIsInstance<NoteBlock.Ink>().map { it.inkId }
+        imageIds.forEach { loadImage(it); loadInk(NoteMarkup.annotationInkId(it)) }
+        inkIds.forEach(::loadInk)
+        kotlinx.coroutines.withTimeoutOrNull(10_000) {
+            _images.first { m -> imageIds.all { m[it] != null || it in _mediaErrors.value } }
+            _inks.first { m -> inkIds.all { m[it] != null || it in _mediaErrors.value } }
+        }
+        // Le annotazioni possono non esistere: breve attesa, poi si procede senza.
+        kotlinx.coroutines.withTimeoutOrNull(2_000) {
+            _inks.first { m -> imageIds.all { m[NoteMarkup.annotationInkId(it)] != null } }
+        }
+        val images = _images.value; val inks = _inks.value
+        return withContext(Dispatchers.Default) {
+            val blocks = st.blocks.mapNotNull { b ->
+                when (b) {
+                    is NoteBlock.Text -> com.anxdroid.tombonotes.core.present.NoteSnapshot.Block.Text(
+                        when (b.kind) {
+                            TextKind.H1 -> com.anxdroid.tombonotes.core.present.NoteSnapshot.Kind.H1
+                            TextKind.H2 -> com.anxdroid.tombonotes.core.present.NoteSnapshot.Kind.H2
+                            TextKind.H3 -> com.anxdroid.tombonotes.core.present.NoteSnapshot.Kind.H3
+                            TextKind.Bullet -> com.anxdroid.tombonotes.core.present.NoteSnapshot.Kind.Bullet
+                            TextKind.Check -> com.anxdroid.tombonotes.core.present.NoteSnapshot.Kind.Check
+                            else -> com.anxdroid.tombonotes.core.present.NoteSnapshot.Kind.Paragraph
+                        }, b.value.text, b.checked)
+                    is NoteBlock.Image -> images[b.imageId]?.asAndroidBitmap()?.let { photo ->
+                        com.anxdroid.tombonotes.core.present.NoteSnapshot.Block.Picture(
+                            com.anxdroid.tombonotes.core.present.NoteImages.photo(photo, inks[NoteMarkup.annotationInkId(b.imageId)]))
+                    }
+                    is NoteBlock.Ink -> inks[b.inkId]?.let { com.anxdroid.tombonotes.core.present.NoteImages.ink(it) }
+                        ?.let { com.anxdroid.tombonotes.core.present.NoteSnapshot.Block.Picture(it) }
+                    is NoteBlock.Audio -> com.anxdroid.tombonotes.core.present.NoteSnapshot.Block.Text(
+                        com.anxdroid.tombonotes.core.present.NoteSnapshot.Kind.Paragraph, "🎤 Nota audio")
+                }
+            }
+            com.anxdroid.tombonotes.core.present.NoteSnapshot(st.title, blocks)
+        }
+    }
 
     // ---------------------------------------------------------------------------------------
     // Note audio

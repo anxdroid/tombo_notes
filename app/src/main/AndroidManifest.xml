@@ -95,6 +95,11 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Google Cast: ricevitore multimediale predefinito (presentazione della nota su Chromecast / Google TV) -->
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="com.anxdroid.tombonotes.core.present.TomboCastOptionsProvider" />
+
         <service
             android:name=".core.capture.ScreenCaptureService"
             android:exported="false"

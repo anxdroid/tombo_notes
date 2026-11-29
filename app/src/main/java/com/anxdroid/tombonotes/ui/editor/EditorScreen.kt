@@ -39,6 +39,8 @@ import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.material.icons.filled.FormatItalic
 import androidx.compose.material.icons.filled.FormatStrikethrough
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Lock
@@ -133,6 +135,7 @@ fun EditorScreen(onClose: () -> Unit, vm: EditorViewModel = hiltViewModel()) {
     var folderPicker by remember { mutableStateOf(false) }
     var share by remember { mutableStateOf(false) }
     var timeMachine by remember { mutableStateOf(false) }
+    var presenting by remember { mutableStateOf<com.anxdroid.tombonotes.core.present.NoteSnapshot?>(null) }
     var exportTarget by remember { mutableStateOf<NoteAttachment?>(null) }
 
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -194,6 +197,13 @@ fun EditorScreen(onClose: () -> Unit, vm: EditorViewModel = hiltViewModel()) {
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(text = { Text("Sposta in cartella") }, leadingIcon = { Icon(Icons.Default.Folder, null) },
                                     onClick = { menu = false; folderPicker = true })
+                                DropdownMenuItem(text = { Text("Presenta e trasmetti") }, leadingIcon = { Icon(Icons.Default.Cast, null) },
+                                    onClick = { menu = false; scope.launch { presenting = vm.snapshot() } })
+                                DropdownMenuItem(text = { Text("Stampa o salva PDF") }, leadingIcon = { Icon(Icons.Default.Print, null) },
+                                    onClick = {
+                                        menu = false
+                                        scope.launch { activity?.let { a -> com.anxdroid.tombonotes.core.present.NotePrinter.print(a, vm.snapshot()) } }
+                                    })
                                 DropdownMenuItem(text = { Text("Time machine (versioni)") }, leadingIcon = { Icon(Icons.Default.History, null) },
                                     onClick = { menu = false; timeMachine = true })
                                 DropdownMenuItem(text = { Text("Sposta nel cestino") }, leadingIcon = { Icon(Icons.Default.Delete, null) },
@@ -352,6 +362,7 @@ fun EditorScreen(onClose: () -> Unit, vm: EditorViewModel = hiltViewModel()) {
         FolderPickerDialog(folders = folders, current = state.folderId, onPick = { vm.moveToFolder(it); folderPicker = false }, onDismiss = { folderPicker = false })
     }
     if (timeMachine) TimeMachineDialog(vm, onDismiss = { timeMachine = false })
+    presenting?.let { snap -> com.anxdroid.tombonotes.ui.present.PresentScreen(snap, onClose = { presenting = null }) }
     if (share) {
         state.noteId?.let { id -> ShareDialog(noteId = id, onDismiss = { share = false }) }
     }

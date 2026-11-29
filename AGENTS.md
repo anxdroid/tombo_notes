@@ -3,6 +3,10 @@
 Registro di progetto per agenti e sviluppatori: **ogni azione, scelta implementativa e costruttiva
 va annotata qui** (richiesta esplicita del proprietario). Aggiornare a ogni step, in italiano.
 
+## Regola: parità tra piattaforme (2026-11-29)
+**Ogni funzione va realizzata su Android, iOS (`../tombo_notes_ios`) e add-on web (`../tombo_notes_addon`)**,
+con l'equivalente nativo di ciascuna piattaforma; cosa non è possibile su una piattaforma va scritto esplicitamente.
+
 ## Obiettivo
 
 App Android nativa (Kotlin + Jetpack Compose, Material 3) ispirata a Samsung Notes che usa
@@ -612,3 +616,34 @@ TOMBO_VW_URL=http://127.0.0.1:8089 TOMBO_VW_KDF=argon2 TOMBO_VW_PHASE=create ...
   - i file di build;
   - le cache di Homebrew, Mozilla/Firefox e del plugin Java.
 - Non toccate: la cache di JetBrains (Android Studio era aperto) e le cache di Google/Chrome.
+
+## Stampa e trasmissione (2026-11-29)
+- **Modello comune** (`core/present`):
+  - `NoteSnapshot` è la nota decifrata (blocchi di testo e immagini); le foto hanno l'annotazione fusa sopra e i
+    disegni sono ritagliati come nell'anteprima. È costruito da `EditorViewModel.snapshot()`, che carica i media
+    mancanti con un'attesa limitata.
+  - `InlineMarkdown` converte grassetto, corsivo e barrato sia in span sia in HTML (con escape).
+- **Stampa**: `NotePrinter` costruisce l'HTML (`NoteHtml`, immagini come data URI) e lo carica in una WebView senza
+  rete né JavaScript, poi chiama `PrintManager` (A4). Così funziona anche "Salva come PDF".
+- **Presentazione**: `NotePager` impagina la nota in schermate 16:9 da 1920×1080 con StaticLayout:
+  - i blocchi non vengono spezzati se entrano in una schermata;
+  - il testo lungo si divide tra le righe;
+  - le immagini alte vengono ridotte;
+  - le schermate sono numerate.
+  `PresentScreen` le mostra a schermo intero sul tablet (scorrimento o frecce, schermo sempre acceso) ed è la
+  vista che si vede in duplicazione con **Smart View o Miracast**: il pulsante apre Smart View oppure le
+  impostazioni di trasmissione di sistema.
+- **Schermo esteso (Miracast, HDMI, DeX)**: `NoteScreenPresentation` (API Presentation) mostra la schermata corrente
+  sul display di categoria PRESENTATION; si attiva da sola quando lo schermo viene collegato.
+- **Chromecast / Google TV**:
+  - `CastController` usa play-services-cast-framework 22.3.1 con il ricevitore multimediale predefinito (non serve
+    registrare un ricevitore). I dispositivi si scelgono con MediaRouter 1.8.1 in un dialogo Compose (niente
+    MediaRouteButton, che richiede un tema AppCompat).
+  - Le schermate JPEG sono servite da `PageServer`, un server HTTP minimo sulla rete locale:
+    - percorso con un token casuale di 128 bit;
+    - risponde solo all'IP del Chromecast (`CastDevice.inetAddress`);
+    - attivo solo durante la sessione;
+    - `no-store`.
+  - Ogni cambio di schermata è un `load()` di una foto.
+  - ⚠ Da verificare su un Chromecast reale che il ricevitore predefinito carichi immagini `http://` in LAN.
+- Test: `NoteHtmlTest` (3). Prova sul dispositivo da fare (tablet scollegato).
