@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RestoreFromTrash
@@ -87,6 +88,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -148,6 +151,25 @@ fun EditorScreen(onClose: () -> Unit, vm: EditorViewModel = hiltViewModel()) {
                 android.content.pm.PackageManager.PERMISSION_GRANTED -> vm.startRecording(context)
             else -> micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
         }
+    }
+    var activeMarker by remember { mutableStateOf<com.anxdroid.tombonotes.core.ink.InkImage?>(null) }
+    var locating by remember { mutableStateOf(false) }
+    fun insertHere() {
+        if (locating) return
+        locating = true
+        scope.launch {
+            val fix = com.anxdroid.tombonotes.core.geo.LocationProvider.current(context)
+            locating = false
+            if (fix != null) vm.insertPlace(fix.latitude, fix.longitude)
+            else vm.toast("Posizione non disponibile: controlla che il GPS sia attivo")
+        }
+    }
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted.values.any { it }) insertHere() else vm.toast("Serve il permesso di posizione per aggiungere la mappa")
+    }
+    val onPlace: () -> Unit = {
+        if (com.anxdroid.tombonotes.core.geo.LocationProvider.hasPermission(context)) insertHere()
+        else locationPermission.launch(com.anxdroid.tombonotes.core.geo.LocationProvider.PERMISSIONS)
     }
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { vm.insertImage(context.contentResolver, it) }
@@ -228,6 +250,8 @@ fun EditorScreen(onClose: () -> Unit, vm: EditorViewModel = hiltViewModel()) {
                     onAttach = { pickFile.launch(arrayOf("*/*")) },
                     recordingSince = state.recordingSince,
                     onMic = onMic,
+                    onPlace = onPlace,
+                    locating = locating,
                 )
             }
         },
@@ -309,8 +333,16 @@ fun EditorScreen(onClose: () -> Unit, vm: EditorViewModel = hiltViewModel()) {
                     )
                     is NoteBlock.Ink -> {
                         LaunchedEffect(block.inkId) { vm.loadInk(block.inkId) }
-                        MediaBlock(editable = state.editable, onClick = { vm.editDrawing(block.inkId) }, onDelete = { vm.deleteBlock(block.key) }) {
-                            val doc = inks[block.inkId]
+                        val inkDoc = inks[block.inkId]
+                        MediaBlock(editable = state.editable, onClick = { vm.editDrawing(block.inkId) }, onDelete = { vm.deleteBlock(block.key) },
+                            onTapAt = inkDoc?.takeIf { it.hasMarkers }?.let { d ->
+                                { off, widthPx ->
+                                    // dalle coordinate dell'anteprima (ritagliata in alto) a quelle del foglio
+                                    val k = d.width / widthPx
+                                    d.markerAt(off.x * k, off.y * k + d.previewTop())?.also { activeMarker = it } != null
+                                }
+                            }) {
+                            val doc = inkDoc
                             when {
                                 doc != null -> InkPreview(doc)
                                 block.inkId in mediaErrors -> InkPlaceholder(text = "Disegno non disponibile (offline o file danneggiato)")
@@ -318,6 +350,8 @@ fun EditorScreen(onClose: () -> Unit, vm: EditorViewModel = hiltViewModel()) {
                             }
                         }
                     }
+                    is NoteBlock.Place -> com.anxdroid.tombonotes.ui.common.PlaceBlock(block.lat, block.lon, block.label,
+                        editable = state.editable, onDelete = { vm.deleteBlock(block.key) })
                     is NoteBlock.Audio -> AudioBlock(block.audioId, vm, editable = state.editable, onDelete = { vm.deleteBlock(block.key) })
                     is NoteBlock.Image -> {
                         val annotId = com.anxdroid.tombonotes.domain.NoteMarkup.annotationInkId(block.imageId)
@@ -358,6 +392,7 @@ fun EditorScreen(onClose: () -> Unit, vm: EditorViewModel = hiltViewModel()) {
             onCancel = vm::cancelDrawing,
         )
     }
+    com.anxdroid.tombonotes.ui.common.MarkerActionHost(activeMarker) { activeMarker = null }
     if (folderPicker) {
         FolderPickerDialog(folders = folders, current = state.folderId, onPick = { vm.moveToFolder(it); folderPicker = false }, onDismiss = { folderPicker = false })
     }
@@ -416,14 +451,26 @@ private fun TextBlockRow(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MediaBlock(editable: Boolean, onClick: () -> Unit, onDelete: () -> Unit, content: @Composable () -> Unit) {
+private fun MediaBlock(
+    editable: Boolean, onClick: () -> Unit, onDelete: () -> Unit,
+    /** Se presente, il tocco passa prima di qui (offset in px, larghezza in px): true = gestito (es. icona audio/mappa). */
+    onTapAt: ((androidx.compose.ui.geometry.Offset, Int) -> Boolean)? = null,
+    content: @Composable () -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
+    val tapModifier = if (onTapAt == null) Modifier.combinedClickable(enabled = editable, onClick = onClick, onLongClick = { menu = true })
+    else Modifier.pointerInput(onTapAt, editable) {
+        detectTapGestures(
+            onLongPress = { if (editable) menu = true },
+            onTap = { off -> if (!onTapAt(off, size.width) && editable) onClick() },
+        )
+    }
     Box(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp)
             .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(enabled = editable, onClick = onClick, onLongClick = { menu = true }),
+            .then(tapModifier),
     ) {
         Surface(tonalElevation = 1.dp, shape = RoundedCornerShape(12.dp)) { content() }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -450,6 +497,7 @@ private fun EditorToolbar(
     onHeading: () -> Unit, onBold: () -> Unit, onItalic: () -> Unit, onStrike: () -> Unit,
     onBullet: () -> Unit, onChecklist: () -> Unit, onDraw: () -> Unit, onImage: () -> Unit, onAttach: () -> Unit,
     recordingSince: Long? = null, onMic: () -> Unit = {},
+    onPlace: () -> Unit = {}, locating: Boolean = false,
 ) {
     Surface(tonalElevation = 3.dp, modifier = Modifier.imePadding()) {
         Row(
@@ -458,6 +506,7 @@ private fun EditorToolbar(
         ) {
             IconButton(onClick = onDraw) { Icon(Icons.Default.Draw, "Disegna", tint = MaterialTheme.colorScheme.primary) }
             RecordButton(recordingSince, onMic)
+            IconButton(onClick = onPlace, enabled = !locating) { Icon(Icons.Default.AddLocationAlt, "Aggiungi posizione (mappa)") }
             IconButton(onClick = onChecklist) { Icon(Icons.Default.Checklist, "Checklist") }
             IconButton(onClick = onBullet) { Icon(Icons.AutoMirrored.Filled.FormatListBulleted, "Elenco puntato") }
             IconButton(onClick = onHeading) { Icon(Icons.Default.Title, "Titolo") }

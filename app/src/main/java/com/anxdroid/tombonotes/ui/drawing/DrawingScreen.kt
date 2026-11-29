@@ -33,6 +33,9 @@ import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Highlight
 import androidx.compose.material.icons.filled.PanTool
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.outlined.AutoFixNormal
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconToggleButton
@@ -108,6 +111,44 @@ fun DrawingScreen(
         }
     }
 
+    // Icone nel foglio: audio (registrato qui) e posizione (GPS). Toccandole parte l'audio o si apre la mappa.
+    var activeMarker by remember { mutableStateOf<com.anxdroid.tombonotes.core.ink.InkImage?>(null) }
+    var locating by remember { mutableStateOf(false) }
+    var recordStart by remember { mutableStateOf<Long?>(null) }
+    val recorder = remember { com.anxdroid.tombonotes.core.media.ClipRecorder(context) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { recorder.cancel() } }
+    fun toast(msg: String) = android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+    fun addHere() {
+        if (locating) return
+        locating = true
+        scope.launch {
+            val fix = com.anxdroid.tombonotes.core.geo.LocationProvider.current(context)
+            locating = false
+            if (fix == null) { toast("Posizione non disponibile: controlla che il GPS sia attivo"); return@launch }
+            view?.addMarker { cx, cy ->
+                com.anxdroid.tombonotes.core.ink.InkImage.place(java.util.UUID.randomUUID().toString(), fix.latitude, fix.longitude, "", cx, cy)
+            }
+            tool = DrawTool.Objects
+        }
+    }
+    val locationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { granted -> if (granted.values.any { it }) addHere() else toast("Serve il permesso di posizione") }
+    fun toggleRecording() {
+        if (recordStart != null) {
+            recordStart = null
+            val bytes = recorder.stop()
+            if (bytes == null) { toast("Registrazione troppo breve"); return }
+            view?.addMarker { cx, cy -> com.anxdroid.tombonotes.core.ink.InkImage.audio(java.util.UUID.randomUUID().toString(), bytes, cx, cy) }
+            tool = DrawTool.Objects
+        } else recorder.start().onSuccess { recordStart = System.currentTimeMillis() }.onFailure { toast("Impossibile registrare: ${it.message}") }
+    }
+    val micPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted -> if (granted) toggleRecording() else toast("Serve il permesso del microfono") }
+
+    com.anxdroid.tombonotes.ui.common.MarkerActionHost(activeMarker) { activeMarker = null }
+
     Dialog(
         onDismissRequest = { view?.let { onDone(it.document()) } ?: onCancel() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -134,9 +175,9 @@ fun DrawingScreen(
                     Column(Modifier.navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
                         if (imageSelected && tool == DrawTool.Objects) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Immagine: trascina per spostare, ● in basso a destra per ridimensionare, ● in alto per ruotare (due dita: pinch e rotazione)",
+                                Text("Elemento: trascina per spostare, ● in basso a destra per ridimensionare, ● in alto per ruotare. Tocca un'icona audio o posizione per riprodurla o aprire la mappa",
                                     style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                                IconButton(onClick = { view?.deleteSelectedImage() }) { Icon(Icons.Default.Delete, "Elimina immagine") }
+                                IconButton(onClick = { view?.deleteSelectedImage() }) { Icon(Icons.Default.Delete, "Elimina elemento") }
                             }
                         }
                         if (hasSelection) {
@@ -163,6 +204,18 @@ fun DrawingScreen(
                             IconButton(onClick = {
                                 pickImage.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
                             }) { Icon(Icons.Default.AddPhotoAlternate, "Inserisci immagine nel foglio") }
+                            IconButton(onClick = {
+                                if (recordStart != null || androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
+                                    android.content.pm.PackageManager.PERMISSION_GRANTED) toggleRecording()
+                                else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                            }) {
+                                if (recordStart != null) Icon(Icons.Default.Stop, "Ferma e inserisci l'audio nel foglio", tint = Color(0xFFE53935))
+                                else Icon(Icons.Default.Mic, "Registra un audio nel foglio")
+                            }
+                            IconButton(enabled = !locating, onClick = {
+                                if (com.anxdroid.tombonotes.core.geo.LocationProvider.hasPermission(context)) addHere()
+                                else locationPermission.launch(com.anxdroid.tombonotes.core.geo.LocationProvider.PERMISSIONS)
+                            }) { Icon(Icons.Default.AddLocationAlt, "Aggiungi la posizione nel foglio") }
                             ToolButton(fingerDrawing, Icons.Default.PanTool, "Disegna con le dita") { onFingerDrawingChange(!fingerDrawing) }
                             Spacer(Modifier.width(8.dp))
                             InkPalette.forEach { c -> ColorDot(c, selected = c.toArgb() == color) { color = c.toArgb() } }
@@ -185,6 +238,7 @@ fun DrawingScreen(
                             onHistoryChanged = { u, r -> canUndo = u; canRedo = r }
                             onSelectionChanged = { hasSelection = it }
                             onImageSelected = { imageSelected = it }
+                            onMarkerActivated = { activeMarker = it }
                             onPenButtonHoverClick = { tool = if (tool == DrawTool.Eraser) DrawTool.Pen else DrawTool.Eraser }
                             view = this
                         }
@@ -223,7 +277,7 @@ private fun ColorDot(color: Color, selected: Boolean, onClick: () -> Unit) {
 @Composable
 fun InkPreview(doc: InkDocument, modifier: Modifier = Modifier, maxHeightFraction: Float = 1.4f) {
     // Ritaglia verticalmente all'area disegnata (con margine), come le anteprime di Samsung Notes.
-    val top = (doc.contentTop() - 24f).coerceAtLeast(0f)
+    val top = doc.previewTop()
     val usedHeight = (doc.contentBottom() + 24f - top).coerceAtLeast(120f).coerceAtMost(doc.width * maxHeightFraction)
     Canvas(
         modifier

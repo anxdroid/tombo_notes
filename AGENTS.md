@@ -656,3 +656,28 @@ TOMBO_VW_URL=http://127.0.0.1:8089 TOMBO_VW_KDF=argon2 TOMBO_VW_PHASE=create ...
   `ContentType.Username/Password` e `LocalAutofillManager.commit()` al login, per proporre il salvataggio.
   Parità: iOS `textContentType` (.username/.password/.oneTimeCode, solo `#if os(iOS)`); web `autocomplete="current-password"`
   anche nello sblocco.
+
+## Posizione GPS e icone nei disegni (2026-11-29)
+- Richiesta: aggiungere la posizione GPS mostrata come mappa col puntatore, anche dentro un disegno esistente (come le
+  immagini); dove non c'è un elemento visivo (audio, posizione) icone posizionabili: un clic avvia l'audio o apre la mappa.
+- **Formato**: blocco `[[geo:lat,lon]]` / `[[geo:lat,lon|etichetta]]` (nessun allegato, compatibile con gli altri client:
+  vedono il testo). `.tink` **v3** (scritta solo se ci sono icone, così i client vecchi leggono ancora i fogli senza icone):
+  per ogni elemento `kind` (0 immagine, 1 audio con clip m4a incorporata, 2 posizione), lat, lon, etichetta. Specifica in
+  `docs/TOMBO_FORMAT.md`.
+- **Android**: le icone riusano `InkImage` (`kind`, `lat`, `lon`, `label`), quindi sposta/ridimensiona/ruota/annulla/elimina
+  sono quelli delle immagini. `DrawingScreen`: pulsanti 🎤 (registra e inserisce l'icona) e 📍; con lo strumento Oggetti un
+  tocco su un'icona la attiva (`onMarkerActivated`). Nella nota il tocco sull'anteprima del disegno cade prima sull'icona
+  (`MediaBlock.onTapAt`), altrimenti apre il disegno. `MarkerActionHost`: audio in finestra con riproduzione automatica,
+  posizione in `PlaceDialog`. Posizione senza Google Play Services (`LocationProvider`: GPS poi rete, `LocationManagerCompat`),
+  permessi ACCESS_FINE/COARSE_LOCATION chiesti solo al primo uso.
+- **Mappa**: tessere raster OpenStreetMap (`TileMap`, nessuna chiave API né SDK), trascinamento e zoom. ⚠ Privacy: il
+  server delle tessere vede la zona guardata (non la nota); cache solo in memoria. Pulsante "Apri nell'app Mappe" (intent `geo:`).
+- **Web**: `map.js` (stesse tessere, CSP con `img-src https://tile.openstreetmap.org`, `referrerPolicy=origin` sulle tessere
+  per la policy OSM); decoder `.tink` v3 e clic sulle icone; pulsante 📍 (GPS del browser, ripiego sulle coordinate a mano
+  perché dentro l'iframe di Home Assistant il GPS può essere bloccato). **Limite**: il web non crea né modifica disegni, quindi
+  lì le icone si vedono e si toccano ma non si aggiungono. La stampa riporta la posizione come testo (niente mappa).
+- **iOS**: `NoteBlock.place`, decoder v3, `InkView` con icone toccabili, `PlaceMap` con MapKit (nessuna chiave API), riproduzione
+  audio con AVAudioPlayer dai byte decifrati (prima era un TODO). **Limite**: l'app iOS è ancora un visualizzatore senza editor,
+  quindi non può aggiungere posizioni; inoltre `InkView` non disegna ancora le immagini incorporate nei fogli.
+- Test: `NoteBlocksTest.place_roundTripAndPreview`, `DeviceCompatTest.tink_v3_markersRoundTrip` (8/8 sul Tab S6 Lite), prova
+  Node di parser e decoder web, `TomboCoreChecks` "Posizione e .tink v3". Da provare a mano sul tablet: GPS reale e mappa.

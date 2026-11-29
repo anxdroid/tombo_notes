@@ -120,20 +120,42 @@ data class InkStroke(
  */
 class InkImage(
     val id: String,
+    /** JPEG per le immagini; per [KIND_AUDIO] i byte AAC/m4a della clip; vuoto per [KIND_PLACE]. */
     val jpeg: ByteArray,
     val cx: Float,
     val cy: Float,
     val w: Float,
     val h: Float,
     val rotationDeg: Float,
+    /** v3: [KIND_IMAGE], [KIND_AUDIO] (icona che avvia la clip) o [KIND_PLACE] (icona che apre la mappa). */
+    val kind: Int = KIND_IMAGE,
+    val lat: Double = 0.0,
+    val lon: Double = 0.0,
+    val label: String = "",
 ) {
+    val isMarker get() = kind != KIND_IMAGE
+
     /** Bitmap decodificata una sola volta e condivisa tra le copie (i byte non cambiano). */
     var bitmap: android.graphics.Bitmap? = null
-        get() = field ?: android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size).also { field = it }
+        get() = field ?: (if (isMarker) MarkerIcons.bitmap(kind)
+            else android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)).also { field = it }
         private set
 
     fun copy(cx: Float = this.cx, cy: Float = this.cy, w: Float = this.w, h: Float = this.h, rotationDeg: Float = this.rotationDeg) =
-        InkImage(id, jpeg, cx, cy, w, h, rotationDeg).also { it.bitmap = bitmap }
+        InkImage(id, jpeg, cx, cy, w, h, rotationDeg, kind, lat, lon, label).also { it.bitmap = bitmap }
+
+    companion object {
+        const val KIND_IMAGE = 0
+        const val KIND_AUDIO = 1
+        const val KIND_PLACE = 2
+        const val MARKER_SIZE = 96f
+
+        fun audio(id: String, m4a: ByteArray, cx: Float, cy: Float) =
+            InkImage(id, m4a, cx, cy, MARKER_SIZE, MARKER_SIZE, 0f, KIND_AUDIO)
+
+        fun place(id: String, lat: Double, lon: Double, label: String, cx: Float, cy: Float) =
+            InkImage(id, ByteArray(0), cx, cy, MARKER_SIZE, MARKER_SIZE, 0f, KIND_PLACE, lat, lon, label)
+    }
 
     /** Raggio del cerchio che contiene l'immagine ruotata (per bounding box approssimata). */
     val radius: Float get() = kotlin.math.hypot(w / 2, h / 2)
@@ -158,6 +180,7 @@ data class InkDocument(
     val images: List<InkImage> = emptyList(),
 ) {
     val isEmpty get() = strokes.isEmpty() && images.isEmpty()
+    val hasMarkers get() = images.any { it.isMarker }
 
     /** Altezza effettivamente occupata (per ritagliare l'anteprima nella nota). */
     fun contentBottom(): Float = (strokes.mapNotNull { it.bounds()?.yMax } + images.map { it.cy + it.radius }).maxOrNull() ?: 0f
@@ -165,11 +188,18 @@ data class InkDocument(
     /** Primo punto occupato in verticale. */
     fun contentTop(): Float = (strokes.mapNotNull { it.bounds()?.yMin } + images.map { it.cy - it.radius }).minOrNull() ?: 0f
 
+    /** Primo punto verticale mostrato nelle anteprime (con margine). */
+    fun previewTop(): Float = (contentTop() - 24f).coerceAtLeast(0f)
+
+    /** Icona audio/posizione sotto il punto (x,y) del foglio, se c'è (l'ultima disegnata vince). */
+    fun markerAt(x: Float, y: Float): InkImage? = images.lastOrNull { it.isMarker && it.contains(x, y) }
+
     fun encode(): ByteArray {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
             out.write(MAGIC)
-            out.writeByte(VERSION)
+            // La v3 si scrive solo se serve: i file senza icone restano leggibili dai client più vecchi.
+            out.writeByte(if (hasMarkers) VERSION else 2)
             out.writeFloat(width)
             out.writeFloat(height)
             out.writeInt(strokes.size)
@@ -189,7 +219,7 @@ data class InkDocument(
                 out.writeInt(inputs.size)
                 out.write(inputs)
             }
-            // v2: immagini sul foglio
+            // v2: immagini sul foglio; v3: per ogni elemento anche tipo, coordinate ed etichetta
             out.writeInt(images.size)
             for (img in images) {
                 out.writeUTF(img.id)
@@ -197,6 +227,11 @@ data class InkDocument(
                 out.writeFloat(img.cx); out.writeFloat(img.cy)
                 out.writeFloat(img.w); out.writeFloat(img.h)
                 out.writeFloat(img.rotationDeg)
+                if (hasMarkers) {
+                    out.writeByte(img.kind)
+                    out.writeDouble(img.lat); out.writeDouble(img.lon)
+                    out.writeUTF(img.label)
+                }
             }
         }
         return bytes.toByteArray()
@@ -204,8 +239,8 @@ data class InkDocument(
 
     companion object {
         private val MAGIC = "TINK".toByteArray()
-        /** v1: solo tratti. v2: + immagini posizionate (ridimensionate/ruotate). */
-        private const val VERSION = 2
+        /** v1: solo tratti. v2: + immagini posizionate. v3: + icone audio e posizione (kind, lat, lon, etichetta). */
+        private const val VERSION = 3
         private const val MAX_BLOCK = 32 * 1024 * 1024
 
         fun empty(width: Float, height: Float) = InkDocument(width, height, emptyList())
@@ -240,7 +275,13 @@ data class InkDocument(
                 List(n) {
                     val id = input.readUTF()
                     val jpeg = input.readBlock()
-                    InkImage(id, jpeg, input.readFloat(), input.readFloat(), input.readFloat(), input.readFloat(), input.readFloat())
+                    val cx = input.readFloat(); val cy = input.readFloat()
+                    val w = input.readFloat(); val h = input.readFloat(); val rot = input.readFloat()
+                    if (version >= 3) {
+                        val kind = input.readUnsignedByte()
+                        val lat = input.readDouble(); val lon = input.readDouble()
+                        InkImage(id, jpeg, cx, cy, w, h, rot, kind, lat, lon, input.readUTF())
+                    } else InkImage(id, jpeg, cx, cy, w, h, rot)
                 }
             } else emptyList()
             InkDocument(width, height, strokes, images)
@@ -289,5 +330,45 @@ object InkRenderer {
         canvas.translate(stroke.dx, stroke.dy)
         renderer.draw(canvas, stroke.stroke, canvas.matrix)
         canvas.restore()
+    }
+}
+
+
+/** Icone tonde disegnate a codice per gli elementi senza aspetto proprio (audio, posizione). */
+object MarkerIcons {
+    private val cache = HashMap<Int, android.graphics.Bitmap>()
+    private const val SIZE = 192
+
+    @Synchronized
+    fun bitmap(kind: Int): android.graphics.Bitmap = cache.getOrPut(kind) {
+        val bmp = android.graphics.Bitmap.createBitmap(SIZE, SIZE, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val r = SIZE / 2f
+        val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        fill.color = if (kind == InkImage.KIND_AUDIO) 0xFF1E88E5.toInt() else 0xFFE53935.toInt()
+        c.drawCircle(r, r, r - 4f, fill)
+        val ring = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE; style = android.graphics.Paint.Style.STROKE; strokeWidth = 8f
+        }
+        c.drawCircle(r, r, r - 4f, ring)
+        val white = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+        if (kind == InkImage.KIND_AUDIO) {
+            // triangolo "play"
+            val p = android.graphics.Path().apply { moveTo(r - 24f, r - 40f); lineTo(r + 44f, r); lineTo(r - 24f, r + 40f); close() }
+            c.drawPath(p, white)
+        } else {
+            // puntatore: goccia con foro
+            val p = android.graphics.Path().apply {
+                moveTo(r, r + 52f)
+                cubicTo(r - 12f, r + 30f, r - 40f, r + 6f, r - 40f, r - 20f)
+                arcTo(android.graphics.RectF(r - 40f, r - 60f, r + 40f, r + 20f), 180f, 180f)
+                cubicTo(r + 40f, r + 6f, r + 12f, r + 30f, r, r + 52f)
+                close()
+            }
+            c.drawPath(p, white)
+            fill.color = 0xFFE53935.toInt()
+            c.drawCircle(r, r - 20f, 14f, fill)
+        }
+        bmp
     }
 }

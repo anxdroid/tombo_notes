@@ -235,6 +235,7 @@ class EditorViewModel @Inject constructor(
                     ob is NoteBlock.Ink && nb is NoteBlock.Ink -> ob.inkId == nb.inkId
                     ob is NoteBlock.Image && nb is NoteBlock.Image -> ob.imageId == nb.imageId
                     ob is NoteBlock.Audio && nb is NoteBlock.Audio -> ob.audioId == nb.audioId
+                    ob is NoteBlock.Place && nb is NoteBlock.Place -> ob.lat == nb.lat && ob.lon == nb.lon && ob.label == nb.label
                     else -> false
                 }
             }
@@ -519,6 +520,9 @@ class EditorViewModel @Inject constructor(
                         ?.let { com.anxdroid.tombonotes.core.present.NoteSnapshot.Block.Picture(it) }
                     is NoteBlock.Audio -> com.anxdroid.tombonotes.core.present.NoteSnapshot.Block.Text(
                         com.anxdroid.tombonotes.core.present.NoteSnapshot.Kind.Paragraph, "🎤 Nota audio")
+                    is NoteBlock.Place -> com.anxdroid.tombonotes.core.present.NoteSnapshot.Block.Text(
+                        com.anxdroid.tombonotes.core.present.NoteSnapshot.Kind.Paragraph,
+                        "📍 " + b.label.ifBlank { "Posizione" } + " (" + com.anxdroid.tombonotes.ui.common.formatCoords(b.lat, b.lon) + ")")
                 }
             }
             com.anxdroid.tombonotes.core.present.NoteSnapshot(st.title, blocks)
@@ -578,6 +582,12 @@ class EditorViewModel @Inject constructor(
                 repo.putAttachment(id, NoteMarkup.audioFileName(audioId), bytes)
             }.onFailure { toast(it.message ?: "Errore salvataggio audio") }
         }
+    }
+
+    /** Inserisce nel punto del cursore la posizione (mappa con puntatore). */
+    fun insertPlace(lat: Double, lon: Double, label: String = "") {
+        insertAfterFocused(NoteBlock.Place(NoteBlocks.nextKey(), lat, lon, label))
+        viewModelScope.launch { saveNow(force = true) }
     }
 
     /** Byte della clip (cache in memoria, altrimenti decifrata dall'allegato). */

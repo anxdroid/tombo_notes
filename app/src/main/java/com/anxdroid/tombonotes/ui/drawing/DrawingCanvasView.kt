@@ -493,6 +493,19 @@ class DrawingCanvasView(context: Context) : FrameLayout(context) {
         changed()
     }
 
+    /** Chiamata quando si tocca (senza trascinare) un'icona audio/posizione con lo strumento Oggetti. */
+    var onMarkerActivated: ((com.anxdroid.tombonotes.core.ink.InkImage) -> Unit)? = null
+
+    /** Inserisce un'icona (audio o posizione) nella parte visibile del foglio e la seleziona. */
+    fun addMarker(marker: (cx: Float, cy: Float) -> com.anxdroid.tombonotes.core.ink.InkImage) {
+        pushUndo()
+        val step = (images.count { it.isMarker } % 6) * 30f   // le icone successive non si sovrappongono del tutto
+        images = images + marker(docWidth / 2 + step, visibleLogicalHeight() / 2 + step)
+        selectedImage = images.lastIndex
+        onImageSelected?.invoke(true)
+        changed()
+    }
+
     fun deleteSelectedImage() {
         if (selectedImage !in images.indices) return
         pushUndo()
@@ -510,6 +523,7 @@ class DrawingCanvasView(context: Context) : FrameLayout(context) {
     private var objY = 0f
     private var pinchDist = 0f
     private var pinchAngle = 0f
+    private var objMoved = false
 
     private fun handleObjects(event: MotionEvent): Boolean {
         val x = event.x / scale
@@ -517,7 +531,7 @@ class DrawingCanvasView(context: Context) : FrameLayout(context) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 objSnapshot = snapshot()
-                objX = x; objY = y
+                objX = x; objY = y; objMoved = false
                 val sel = images.getOrNull(selectedImage)
                 objDrag = when {
                     sel != null && near(sel, 0f, -sel.h / 2 - ROTATE_OFFSET, x, y) -> ObjDrag.Rotate
@@ -537,6 +551,7 @@ class DrawingCanvasView(context: Context) : FrameLayout(context) {
             }
             MotionEvent.ACTION_MOVE -> {
                 val start = objStart ?: return true
+                if (kotlin.math.hypot(x - objX, y - objY) > TAP_SLOP) objMoved = true
                 val updated = when (objDrag) {
                     ObjDrag.Move -> start.copy(cx = start.cx + (x - objX), cy = start.cy + (y - objY))
                     ObjDrag.Resize -> {
@@ -562,6 +577,10 @@ class DrawingCanvasView(context: Context) : FrameLayout(context) {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val before = objSnapshot
+                val tapped = images.getOrNull(selectedImage)
+                if (event.actionMasked == MotionEvent.ACTION_UP && !objMoved && objDrag == ObjDrag.Move && tapped != null && tapped.isMarker) {
+                    onMarkerActivated?.invoke(tapped)
+                }
                 if (before != null && before.images != images) {
                     undoStack.addLast(before); redoStack.clear()
                     changed()
@@ -635,5 +654,6 @@ class DrawingCanvasView(context: Context) : FrameLayout(context) {
         private const val HANDLE_RADIUS = 14f
         private const val ROTATE_OFFSET = 60f
         private const val MIN_IMAGE = 60f
+        private const val TAP_SLOP = 12f
     }
 }

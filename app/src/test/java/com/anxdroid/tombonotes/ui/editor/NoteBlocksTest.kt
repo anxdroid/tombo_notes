@@ -65,4 +65,18 @@ class NoteBlocksTest {
         assertEquals("Casa/Ricette/Dolci", casa.children[0].children[0].fullPath)
         assertEquals("2", tree[1].children[0].item?.id)
     }
+
+    @Test
+    fun place_roundTripAndPreview() {
+        val md = "Prima\n[[geo:45.464200,9.190000|Duomo]]\n[[geo:-33.865143,151.209900]]"
+        val blocks = NoteBlocks.parse(md)
+        val p = blocks[1] as NoteBlock.Place
+        assertEquals(45.4642, p.lat, 1e-9); assertEquals("Duomo", p.label)
+        val q = blocks[2] as NoteBlock.Place
+        assertEquals(-33.865143, q.lat, 1e-9); assertEquals("", q.label)
+        assertEquals(md, NoteBlocks.serialize(blocks))
+        assertEquals("Prima\n📍\n📍", com.anxdroid.tombonotes.domain.NoteMarkup.preview(md))
+        // l'etichetta non può rompere la sintassi
+        assertEquals("[[geo:1.000000,2.000000|a b c]]", com.anxdroid.tombonotes.domain.NoteMarkup.geoMarkup(1.0, 2.0, "a]|b\nc"))
+    }
 }

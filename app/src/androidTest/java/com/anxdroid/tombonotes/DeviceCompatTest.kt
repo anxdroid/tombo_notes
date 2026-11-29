@@ -133,6 +133,28 @@ class DeviceCompatTest {
         assertFalse(back.isEmpty)
     }
 
+    /** .tink v3: icone audio (con la clip incorporata) e posizione; senza icone il file resta v2 per i client vecchi. */
+    @Test
+    fun tink_v3_markersRoundTrip() {
+        val clip = ByteArray(300) { it.toByte() }
+        val doc = InkDocument(1000f, 1400f, emptyList(), listOf(
+            com.anxdroid.tombonotes.core.ink.InkImage.audio("a1", clip, 200f, 300f),
+            com.anxdroid.tombonotes.core.ink.InkImage.place("p1", 45.4642, 9.19, "Duomo", 600f, 300f),
+        ))
+        val bytes = doc.encode()
+        assertEquals(3, bytes[4].toInt())
+        val back = InkDocument.decode(bytes)
+        assertEquals(2, back.images.size)
+        assertTrue(back.images[0].jpeg.contentEquals(clip))
+        assertEquals(com.anxdroid.tombonotes.core.ink.InkImage.KIND_PLACE, back.images[1].kind)
+        assertEquals(45.4642, back.images[1].lat, 1e-9)
+        assertEquals("Duomo", back.images[1].label)
+        assertTrue(back.images[1].bitmap != null)
+        assertEquals("p1", back.markerAt(610f, 310f)?.id)
+        assertEquals(null, back.markerAt(900f, 900f))
+        assertEquals(2, InkDocument(1000f, 1400f, emptyList()).encode()[4].toInt())
+    }
+
     private fun bouncyArgon(pw: ByteArray, salt: ByteArray, t: Int, mKiB: Int, p: Int, len: Int): ByteArray {
         val params = Argon2Parameters.Builder(Argon2Parameters.ARGON2_id).withVersion(Argon2Parameters.ARGON2_VERSION_13)
             .withSalt(salt).withIterations(t).withMemoryAsKB(mKiB).withParallelism(p).build()

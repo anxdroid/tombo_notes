@@ -36,6 +36,7 @@ sealed interface NoteBlock {
     data class Ink(override val key: Long, val inkId: String) : NoteBlock
     data class Image(override val key: Long, val imageId: String) : NoteBlock
     data class Audio(override val key: Long, val audioId: String) : NoteBlock
+    data class Place(override val key: Long, val lat: Double, val lon: Double, val label: String) : NoteBlock
 }
 
 object NoteBlocks {
@@ -57,6 +58,9 @@ object NoteBlocks {
         ink.matchEntire(line.trim())?.let { return NoteBlock.Ink(nextKey(), it.groupValues[1]) }
         img.matchEntire(line.trim())?.let { return NoteBlock.Image(nextKey(), it.groupValues[1]) }
         audio.matchEntire(line.trim())?.let { return NoteBlock.Audio(nextKey(), it.groupValues[1]) }
+        com.anxdroid.tombonotes.domain.NoteMarkup.GEO.matchEntire(line.trim())?.let {
+            return NoteBlock.Place(nextKey(), it.groupValues[1].toDouble(), it.groupValues[2].toDouble(), it.groupValues[3])
+        }
         check.matchEntire(line)?.let {
             return NoteBlock.Text(nextKey(), TextKind.Check, TextFieldValue(it.groupValues[2]), checked = it.groupValues[1] != " ")
         }
@@ -75,6 +79,7 @@ object NoteBlocks {
             is NoteBlock.Ink -> "[[ink:${b.inkId}]]"
             is NoteBlock.Image -> "[[img:${b.imageId}]]"
             is NoteBlock.Audio -> "[[audio:${b.audioId}]]"
+            is NoteBlock.Place -> com.anxdroid.tombonotes.domain.NoteMarkup.geoMarkup(b.lat, b.lon, b.label)
             is NoteBlock.Text -> when (b.kind) {
                 TextKind.Check -> (if (b.checked) "- [x] " else "- [ ] ") + b.value.text
                 else -> b.kind.prefix + b.value.text

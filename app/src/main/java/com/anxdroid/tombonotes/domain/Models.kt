@@ -95,6 +95,11 @@ object NoteMarkup {
     val IMG = Regex("""\[\[img:([A-Za-z0-9-]+)]]""")
     /** Nota audio nel punto del testo: allegato "audio-<id>.m4a". */
     val AUDIO = Regex("""\[\[audio:([A-Za-z0-9-]+)]]""")
+    /** Posizione nel punto del testo: `[[geo:lat,lon]]` oppure `[[geo:lat,lon|etichetta]]` (mappa con puntatore). */
+    val GEO = Regex("""\[\[geo:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:\|([^\]]*))?]]""")
+    fun geoMarkup(lat: Double, lon: Double, label: String = "") =
+        "[[geo:" + String.format(java.util.Locale.US, "%.6f,%.6f", lat, lon) +
+            (label.replace(Regex("[\\[\\]|\n]+"), " ").trim().takeIf { it.isNotEmpty() }?.let { "|$it" } ?: "") + "]]"
     const val AUDIO_PREFIX = "audio-"
     fun audioFileName(id: String) = "$AUDIO_PREFIX$id.m4a"
     const val INK_EXT = ".tink"
@@ -110,7 +115,7 @@ object NoteMarkup {
     /** Anteprima testuale per elenco/griglia: rimuove la sintassi Markdown. */
     fun preview(content: String, maxChars: Int = 280): String = content.lineSequence()
         .map { line ->
-            line.replace(INK, "✎").replace(IMG, "🖼").replace(AUDIO, "🎤")
+            line.replace(INK, "✎").replace(IMG, "🖼").replace(AUDIO, "🎤").replace(GEO, "📍")
                 .replace(Regex("""^#{1,6}\s+"""), "")
                 .replace(Regex("""^\s*- \[ ] """), "☐ ")
                 .replace(Regex("""^\s*- \[[xX]] """), "☑ ")

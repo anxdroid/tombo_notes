@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Note audio registrate nella nota -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Posizione per le mappe nelle note: richiesta solo quando si aggiunge una posizione. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Notifiche quando una nota viene modificata altrove (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Screenshot verso Tombo: MediaProjection richiede un servizio in primo piano dedicato -->

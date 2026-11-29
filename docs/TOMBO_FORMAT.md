@@ -27,6 +27,7 @@ decifratura** fatta dal web vault (o da un client equivalente). Non servono modi
 | `[[ink:<id>]]` | Disegno: allegato `<id>.tink` |
 | `[[img:<id>]]` | Immagine: allegato `img-<id>.jpg` (JPEG ≤ 2048 px) + annotazione opzionale `annot-<id>.tink` |
 | `[[audio:<id>]]` | Nota audio: allegato `audio-<id>.m4a` (AAC mono) |
+| `[[geo:<lat>,<lon>]]` / `[[geo:<lat>,<lon>\|<etichetta>]]` | Posizione: mappa con puntatore (nessun allegato); l'etichetta non contiene `[`, `]`, `\|` né a capo |
 | qualsiasi altra riga | Paragrafo |
 
 `<id>` = `[A-Za-z0-9-]+` (UUID). I marcatori occupano sempre una riga intera.
@@ -49,7 +50,7 @@ contemporanea; `notes` = JSON `{deviceId,userId,name,device,noteId,block,excerpt
 ## 4. Formato `.tink` (disegni vettoriali)
 Big-endian (Java DataOutputStream).
 ```
-"TINK" | u8 version (1|2) | f32 width (=1000 unità logiche) | f32 height | i32 strokeCount
+"TINK" | u8 version (1|2|3) | f32 width (=1000 unità logiche) | f32 height | i32 strokeCount
 per tratto:
   u8 brushKind  (0 penna a pressione, 1 pennarello, 2 evidenziatore, 255 custom)
   [se 255: i32 len | BrushFamily serializzata ink-storage]
@@ -58,6 +59,11 @@ per tratto:
 v2, dopo i tratti:
   i32 imageCount
   per immagine: UTF id | i32 len | JPEG | f32 cx | f32 cy | f32 w | f32 h | f32 rotationDeg
+v3 (scritta solo se il foglio contiene icone; altrimenti resta v2), per ogni elemento in più:
+  u8 kind (0 immagine, 1 audio, 2 posizione) | f64 lat | f64 lon | UTF label
+  kind 1: il campo "JPEG" contiene la clip AAC/m4a incorporata (il file resta autosufficiente);
+  kind 2: blocco vuoto, coordinate in lat/lon. Le icone (w = h = 96 unità) si disegnano come cerchio blu con
+  "play" (audio) o rosso con puntatore (posizione); un tocco riproduce la clip o apre la mappa.
 ```
 - Coordinate in unità logiche: larghezza foglio = 1000, indipendente dallo schermo.
 - Il tratto va disegnato traslato di (dx, dy). Le immagini vanno disegnate **sotto** i tratti, centrate in
@@ -102,7 +108,7 @@ Opzioni:
    (polilinee con spessore da pressione, immagini incorporate) da mostrare sul web così com'è. Richiede una
    piccola modifica all'app (da concordare).
 2. Decoder JS del protobuf Ink con rendering approssimato (polilinee, spessore da pressione).
-3. Solo testo: i marcatori come segnaposto "✎ disegno", "🖼 immagine", "🎤 audio" con download dell'allegato.
+3. Solo testo: i marcatori come segnaposto "✎ disegno", "🖼 immagine", "🎤 audio", "📍 posizione" con download dell'allegato.
 
 ## 7. Cose da NON fare lato web
 - Non riscrivere `notes` cambiando i marcatori `[[...]]` né l'ordine delle righe.
