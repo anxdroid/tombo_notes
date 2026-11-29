@@ -247,7 +247,7 @@ ui/...          schermate Compose (login, unlock, main/drawer, editor, drawing)
   sale da sola a 4 GB, anche con `hw.ramSize=2048` in config.ini. Aggiungere `-no-window` per
   l'avvio headless.
 - AVD su disco USB esterno `/Volumes/Backup/android-avd` (HFS+, 160 GB), con `ANDROID_AVD_HOME`.
-  L'originale in `~/.android/avd` è stato lasciato intatto (eliminabile per liberare ~0,5 GB).
+  L'originale in `~/.android/avd` è stato eliminato il 2026-11-29 (pulizia per l'aggiornamento di macOS).
 - Gradle daemon `-Xmx2048m`, Kotlin daemon `-Xmx1536m` (gradle.properties). Al termine: `./gradlew --stop`.
 - Colima, se serve per il Vaultwarden di test: `colima start --memory 2` e poi `colima stop`.
 - 2026-11-28 — Smoke test su emulatore (API 37, avvio a freddo da USB): APK installato, l'app si
@@ -600,3 +600,15 @@ TOMBO_VW_URL=http://127.0.0.1:8089 TOMBO_VW_KDF=argon2 TOMBO_VW_PHASE=create ...
 - Sui dispositivi è un'**app nuova**: va rifatto il login e la biometria (le chiavi Keystore sono per app); le vecchie
   installazioni `com.example.tombonotes(.debug)` restano finché non vengono disinstallate.
 - Add-on web: nessun identificativo `com.example` (lo slug Home Assistant `tombo_notes` resta invariato).
+
+## Pulizia del disco del Mac (2026-11-29)
+- Necessaria per aggiornare macOS alla 26.6, che Xcode 27.2 richiede (`LSMinimumSystemVersion` 26.6; il Mac
+  aveva la 26.5.2 e `open` falliva con -10825). Spazio libero passato da 14 a 31 GB.
+- Eliminati, con il consenso del proprietario:
+  - la macchina virtuale di Colima (`colima delete`), che va ricreata con `colima start --memory 2` prima di usare
+    `tools/vaultwarden-test`;
+  - `~/.gradle/caches` (le librerie si riscaricano alla prima build);
+  - la vecchia AVD in `~/.android/avd`;
+  - i file di build;
+  - le cache di Homebrew, Mozilla/Firefox e del plugin Java.
+- Non toccate: la cache di JetBrains (Android Studio era aperto) e le cache di Google/Chrome.
