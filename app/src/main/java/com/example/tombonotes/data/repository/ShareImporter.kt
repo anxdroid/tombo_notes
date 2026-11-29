@@ -60,7 +60,7 @@ class ShareImporter @Inject constructor(
                     else -> notes.putAttachment(noteId, name, readLimited(uri))
                 }
                 added++
-            }.onFailure { skipped += "$name (${it.message ?: "errore"})" }
+            }.onFailure { android.util.Log.w("TomboShare", "import di $uri ($type) fallito", it); skipped += "$name (${it.message ?: "errore"})" }
         }
         payload.text?.takeIf { it.isNotBlank() }?.let { text ->
             // Il testo condiviso (anche un link) diventa una o più righe; l'oggetto, se presente e non già

@@ -545,7 +545,17 @@ TOMBO_VW_URL=http://127.0.0.1:8089 TOMBO_VW_KDF=argon2 TOMBO_VW_PHASE=create ...
   - **Limite:** l'origine è il canale push dell'app, quindi le notifiche arrivano mentre Tombo è attivo (anche in
     background) e il vault è sbloccato. Il push a app chiusa dei client Bitwarden usa il relay FCM di Bitwarden,
     non disponibile per app terze; l'alternativa (token fuori dal vault) non è stata adottata per sicurezza.
-- Verifiche: compilazione, unit test, lint (0 errori). Prova su dispositivo da fare (nessun dispositivo collegato).
+- Verifiche: compilazione, unit test, lint (0 errori).
+- **Prova sul Tab S6 Lite (2026-11-29):**
+  - Galleria Samsung › Condividi › Altro › Tombo Notes, con il vault bloccato: prima lo sblocco, poi il riquadro;
+    l'immagine viene aggiunta in fondo a una nota esistente e visualizzata.
+  - Testo condiviso → nuova nota con il titolo preso dalla prima riga.
+  - Fase `coedit` (2 righe da un "secondo dispositivo") con Tombo in background: una sola notifica
+    "Modificata su un altro tuo dispositivo (2 modifiche)"; il tocco apre la nota con le righe già fuse e la
+    notifica viene rimossa.
+  - Nota: un `am start` SEND da adb con un URI di MediaStore fallisce con SecurityException (la shell non può
+    concedere quell'URI); non è un bug dell'app. Gli errori di import ora sono anche nel log `TomboShare`.
+  - La nota di prova "Testo condiviso di prova" è rimasta nell'account di test.
 
 ## App iOS (2026-11-28)
 - Progetto separato nella cartella parallela `../tombo_notes_ios`, con il suo `AGENTS.md`: Swift Package
