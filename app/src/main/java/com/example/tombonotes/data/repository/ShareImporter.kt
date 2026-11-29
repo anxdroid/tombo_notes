@@ -80,6 +80,16 @@ class ShareImporter @Inject constructor(
         ShareResult(noteId, added, skipped)
     }
 
+    /** Screenshot (JPEG già pronto) → nuova nota "Screenshot <data>" con l'immagine; restituisce nota e id immagine. */
+    suspend fun importScreenshot(jpeg: ByteArray): Pair<String, String> = withContext(Dispatchers.IO) {
+        val title = "Screenshot " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date())
+        val noteId = notes.saveNote(NoteDraft(null, title, "", null, null, emptyList(), favorite = false, locked = false), push = false)
+        val imageId = UUID.randomUUID().toString()
+        notes.putAttachment(noteId, "${NotesRepository.IMG_PREFIX}$imageId.jpg", jpeg)
+        notes.saveNote(NoteDraft(noteId, title, "[[img:$imageId]]", null, null, emptyList(), favorite = false, locked = false))
+        noteId to imageId
+    }
+
     private fun readLimited(uri: android.net.Uri): ByteArray {
         val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
         require(bytes.size <= 100 * 1024 * 1024) { "file troppo grande (max 100 MB)" }

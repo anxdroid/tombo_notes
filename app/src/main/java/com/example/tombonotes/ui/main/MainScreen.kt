@@ -515,6 +515,19 @@ private fun SettingsDialog(vm: MainViewModel, autoLock: Int, changeNotifications
                     })
                 }
                 Spacer(Modifier.size(12.dp))
+                var shotIcon by remember { mutableStateOf(com.example.tombonotes.core.capture.ScreenCapture.isLauncherEnabled(ctx)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Icona \"Tombo 📷 Screenshot\"")
+                        Text("Per Air command: cattura lo schermo e apre una nota per scriverci sopra. " +
+                            "C'è anche il riquadro \"Screenshot in Tombo\" nelle Impostazioni rapide",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                    }
+                    Switch(checked = shotIcon, onCheckedChange = {
+                        com.example.tombonotes.core.capture.ScreenCapture.setLauncherEnabled(ctx, it); shotIcon = it
+                    })
+                }
+                Spacer(Modifier.size(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Notifiche delle modifiche")

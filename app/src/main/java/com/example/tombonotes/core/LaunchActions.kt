@@ -95,6 +95,11 @@ object LaunchActions {
             shortcut("new_drawing", "Nuovo disegno", ACTION_NEW_DRAWING, R.drawable.ic_shortcut_draw),
             shortcut("new_note", "Nuova nota", ACTION_NEW_NOTE, R.drawable.ic_shortcut_note),
             shortcut("search", "Cerca", ACTION_SEARCH, R.drawable.ic_shortcut_search),
+            ShortcutInfoCompat.Builder(context, "screenshot")
+                .setShortLabel("Screenshot")
+                .setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut_screenshot))
+                .setIntent(com.example.tombonotes.core.capture.ScreenCapture.intent(context).setAction(Intent.ACTION_VIEW))
+                .build(),
         ))
     }
 

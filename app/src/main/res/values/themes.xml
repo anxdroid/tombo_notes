@@ -2,4 +2,11 @@
 <resources>
 
     <style name="Theme.TomboNotes" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Attività di cattura: completamente trasparente, così lo screenshot mostra l'app sottostante -->
+    <style name="Theme.TomboNotes.Capture" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
 </resources>

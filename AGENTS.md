@@ -565,3 +565,29 @@ TOMBO_VW_URL=http://127.0.0.1:8089 TOMBO_VW_KDF=argon2 TOMBO_VW_PHASE=create ...
 - Nucleo senza dipendenze esterne; Argon2id riscritto in Swift e confrontato con hash-wasm. Il decoder `.tink`
   legge lo stesso disegno reale con gli stessi valori del decoder JS. End-to-end sul server reale riuscito.
 - Repository: `git@github.com:anxdroid/tombo_notes_ios.git` (branch `main`).
+
+## Screenshot verso Tombo (2026-11-29)
+- Richiesta: come la "Scrittura su schermo" del menu della S Pen, uno screenshot che apre subito una nuova nota.
+- Android non permette catture silenziose a un'app normale: si usa **MediaProjection**, con la conferma di sistema
+  a ogni cattura. Scartato l'AccessibilityService (`takeScreenshot` senza conferma): troppo invasivo per un'app che
+  custodisce un vault.
+- `core/capture/ScreenCapture.kt`:
+  - `ScreenCaptureActivity` è trasparente e gira in un task proprio (`taskAffinity=""`, `singleInstance`, esclusa
+    dai recenti), così non porta Tombo in primo piano e si cattura l'app sottostante. Resta aperta, invisibile,
+    finché lo screenshot è pronto: avviare MainActivity da un'attività in primo piano evita i limiti
+    sull'avvio dal background.
+  - `ScreenCaptureService` è il servizio in primo piano di tipo `mediaProjection`, obbligatorio. Registra la callback
+    prima del VirtualDisplay (Android 14+), attende 650 ms perché la finestra di consenso sparisca, legge un
+    fotogramma con ImageReader RGBA (gestendo il padding di riga) e lo converte in JPEG 92 (≤ 2048 px). Poi si ferma.
+  - Lo screenshot resta solo in memoria (`ScreenCapture.pending`) fino alla cifratura come allegato.
+  - Punti di avvio:
+    - riquadro delle Impostazioni rapide "Screenshot in Tombo" (`ScreenshotTileService`);
+    - scorciatoia "Screenshot" sull'icona;
+    - icona facoltativa "Tombo 📷 Screenshot" (alias `ScreenshotLauncher`, disattivato di default, interruttore in
+      Impostazioni) da aggiungere ad Air command.
+- Dopo lo sblocco `ShareImporter.importScreenshot` crea la nota "Screenshot <data>" con `[[img:id]]`. L'editor si
+  apre con `EditorRoute.annotateImageId`: appena la foto è decifrata parte la tela "Scrivi sulla foto"
+  (annotazione `annot-<id>.tink`, formato già esistente).
+- L'attività di cattura non è esportata, quindi adb non la può avviare: la prova si fa dalla scorciatoia o dal
+  riquadro. Prima prova sul Tab S6 Lite: compare la conferma di sistema ("Vuoi avviare la registrazione o la
+  trasmissione con Tombo Notes?"); il resto del flusso è da verificare a mano.

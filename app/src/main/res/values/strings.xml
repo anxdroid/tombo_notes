@@ -3,4 +3,7 @@
     <string name="drawing_launcher_label">Tombo ✎ Disegno</string>
     <string name="share_label">Tombo Notes</string>
     <string name="notif_channel_changes">Modifiche alle note</string>
+    <string name="screenshot_launcher_label">Tombo 📷 Screenshot</string>
+    <string name="screenshot_tile_label">Screenshot in Tombo</string>
+    <string name="notif_channel_capture">Cattura dello schermo</string>
 </resources>

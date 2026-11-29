@@ -57,6 +57,13 @@ class ShareTargetViewModel @Inject constructor(
     val error = MutableStateFlow<String?>(null)
     fun isHidden(id: String, locked: Boolean) = locked && !auth.isNoteUnlocked(id)
 
+    /** Screenshot catturato: nuova nota con l'immagine, poi l'editor apre subito la tela sopra la foto. */
+    fun importScreenshot(jpeg: ByteArray, onDone: (noteId: String, imageId: String) -> Unit) = viewModelScope.launch {
+        runCatching { importer.importScreenshot(jpeg) }
+            .onSuccess { (noteId, imageId) -> onDone(noteId, imageId) }
+            .onFailure { error.value = it.message ?: "Screenshot non salvato" }
+    }
+
     fun import(payload: SharePayload, target: String?, onDone: (String, String) -> Unit) = viewModelScope.launch {
         busy.value = true; error.value = null
         runCatching { importer.import(payload, target) }

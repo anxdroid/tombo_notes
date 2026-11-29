@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -196,6 +197,14 @@ class EditorViewModel @Inject constructor(
         val gated = note.locked && !auth.isNoteUnlocked(id)
         dbTitle = note.title; dbContent = note.content
         _state.value = note.toState(gated)
+        // Screenshot appena catturato: tela aperta sopra la foto appena l'immagine è decifrata.
+        route.annotateImageId?.takeIf { !gated }?.let { imageId ->
+            loadImage(imageId)
+            viewModelScope.launch {
+                kotlinx.coroutines.withTimeoutOrNull(10_000) { _images.first { it[imageId] != null } }
+                startAnnotation(imageId)
+            }
+        }
     }
 
     /**

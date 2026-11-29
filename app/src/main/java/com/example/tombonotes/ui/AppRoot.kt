@@ -32,6 +32,8 @@ data class EditorRoute(
     val noteId: String? = null,
     /** Apre subito la tela di disegno (scorciatoie, Air command, tasto della S Pen). */
     val startDrawing: Boolean = false,
+    /** Apre subito la tela sopra questa immagine della nota (screenshot appena catturato). */
+    val annotateImageId: String? = null,
     val folderId: String? = null,
     val organizationId: String? = null,
     val collectionId: String? = null,
@@ -82,6 +84,14 @@ private fun UnlockedNavigation() {
     val openNote by com.example.tombonotes.core.LaunchActions.openNote.collectAsState()
     LaunchedEffect(openNote) {
         com.example.tombonotes.core.LaunchActions.consumeOpenNote()?.let { nav.navigate(EditorRoute(noteId = it)) }
+    }
+    // Screenshot catturato: nuova nota con l'immagine e tela già aperta per scriverci sopra.
+    val screenshot by com.example.tombonotes.core.capture.ScreenCapture.pending.collectAsState()
+    val shareVm: com.example.tombonotes.ui.share.ShareTargetViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
+    LaunchedEffect(screenshot) {
+        com.example.tombonotes.core.capture.ScreenCapture.consume()?.let { jpeg ->
+            shareVm.importScreenshot(jpeg) { noteId, imageId -> nav.navigate(EditorRoute(noteId = noteId, annotateImageId = imageId)) }
+        }
     }
     // Condivisione da altre app: chiede in quale nota salvare (nuova o esistente), poi la apre.
     val share by com.example.tombonotes.core.LaunchActions.share.collectAsState()

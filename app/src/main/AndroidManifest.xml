@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Notifiche quando una nota viene modificata altrove (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Screenshot verso Tombo: MediaProjection richiede un servizio in primo piano dedicato -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- Android 17+: necessario per raggiungere un Vaultwarden self-hosted su rete locale (IP privati). -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
@@ -64,6 +67,49 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <!--
+          Screenshot → nuova nota annotabile (come "Scrittura su schermo" di Samsung). Attività trasparente in un
+          task proprio (taskAffinity vuota): non porta in primo piano Tombo, quindi si cattura l'app sottostante.
+          L'icona avviabile "Tombo 📷 Screenshot" è disattivata di default (Impostazioni) e serve per Air command.
+        -->
+        <activity
+            android:name=".core.capture.ScreenCaptureActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/screenshot_launcher_label"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@style/Theme.TomboNotes.Capture" />
+        <!-- Icona avviabile facoltativa (per Air command): attivabile dalle impostazioni -->
+        <activity-alias
+            android:name=".core.capture.ScreenshotLauncher"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/screenshot_launcher_label"
+            android:targetActivity=".core.capture.ScreenCaptureActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <service
+            android:name=".core.capture.ScreenCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <service
+            android:name=".core.capture.ScreenshotTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_screenshot"
+            android:label="@string/screenshot_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>
